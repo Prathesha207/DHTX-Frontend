@@ -1,0 +1,185 @@
+@import url('https://rsms.me/inter/inter.css');
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Georgia&family=Open+Sans:wght@400;600&display=swap');
+
+@import '../styles/tabler.css';
+@import '../styles/tabler-themes.css';
+@import '../styles/tabler-flags.css';
+@import '../styles/tabler-payments.css';
+@import '../styles/tabler-socials.css';
+@import '../styles/tabler-vendors.css';
+@import '../styles/demo.css';
+
+:root {
+  --tblr-font-sans-serif: 'Inter var', -apple-system, BlinkMacSystemFont, San Francisco, Segoe UI, Roboto, Helvetica Neue, sans-serif;
+}
+
+/**
+ * Fix: Tabler sets `scrollbar-gutter: stable` on <html>, which permanently reserves
+ * ~15px of scrollbar width — even when no page-level scrollbar exists. This creates
+ * the invisible white strip on the right side. Overriding to `auto` means the gutter
+ * is only allocated when content actually overflows the viewport.
+ */
+html {
+  scrollbar-gutter: auto;
+}
+
+/**
+ * Full-height viewport lock: applied programmatically on pages that use the
+ * full-height layout (e.g. /dashboard). Ensures html and body are pinned to
+ * exactly the viewport size with no outer page scrolling. Only the designated
+ * internal containers (sidebar, content area) scroll.
+ */
+html.layout-full-height,
+html.layout-full-height body {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--tblr-font-sans-serif);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: var(--tblr-body-bg) !important;
+  color: var(--tblr-body-color) !important;
+}
+
+
+/* Theme Base & Mode Safety Rules (forces inheritance from active theme variables) */
+.card, 
+.modal-content, 
+.dropdown-menu, 
+.offcanvas, 
+.list-group-item,
+.form-selectgroup-label {
+  background-color: var(--tblr-bg-surface) !important;
+  border-color: var(--tblr-border-color) !important;
+  color: var(--tblr-body-color) !important;
+}
+
+.table,
+.table > :not(caption) > * > * {
+  background-color: var(--tblr-bg-surface) !important;
+  border-color: var(--tblr-border-color) !important;
+  color: var(--tblr-body-color) !important;
+}
+
+.form-control,
+.form-select,
+.input-group-text {
+  background-color: var(--tblr-bg-surface);
+  border-color: var(--tblr-border-color);
+  color: var(--tblr-body-color);
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: var(--tblr-bg-surface);
+  border-color: var(--tblr-primary);
+  color: var(--tblr-body-color);
+}
+
+/* Dynamic Card Style overrides */
+[data-card-style="flat"] .card {
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-card-style="bordered"] .card {
+  box-shadow: none !important;
+  border: 1px var(--tblr-border-style) var(--tblr-border-color) !important;
+}
+
+[data-card-style="interactive"] .card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+[data-card-style="interactive"] .card:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: var(--tblr-box-shadow-lg) !important;
+}
+
+/* Dynamic Sidebar Customizer styles */
+.navbar-vertical[data-sidebar-style="dark"] {
+  background-color: #141a27 !important; /* Forces dark background matching default Tabler vertical aside */
+  border-right: 1px var(--tblr-border-style) #1f2a3c !important;
+  --tblr-navbar-color: rgba(244, 246, 250, 0.7) !important;
+  --tblr-navbar-active-color: #ffffff !important;
+}
+
+.navbar-vertical[data-sidebar-style="light"] {
+  background-color: #ffffff !important;
+  border-right: 1px var(--tblr-border-style) #e6e7e9 !important;
+  --tblr-navbar-color: #182433 !important;
+  --tblr-navbar-active-color: var(--tblr-primary) !important;
+}
+
+.navbar-vertical[data-sidebar-style="glassy"] {
+  background-color: rgba(var(--tblr-bg-surface-rgb), 0.75) !important;
+  backdrop-filter: blur(12px);
+  border-right: 1px var(--tblr-border-style) rgba(var(--tblr-border-color-rgb), 0.5) !important;
+}
+
+/* Dynamic Header Customizer styles */
+.navbar-expand-md[data-header-style="dark"] {
+  background-color: #141a27 !important;
+  border-bottom: 1px var(--tblr-border-style) #1f2a3c !important;
+  --tblr-navbar-color: rgba(244, 246, 250, 0.7) !important;
+  --tblr-navbar-active-color: #ffffff !important;
+}
+
+.navbar-expand-md[data-header-style="light"] {
+  background-color: #ffffff !important;
+  border-bottom: 1px var(--tblr-border-style) #e6e7e9 !important;
+  --tblr-navbar-color: #182433 !important;
+  --tblr-navbar-active-color: var(--tblr-primary) !important;
+}
+
+.navbar-expand-md[data-header-style="glassy"] {
+  background-color: rgba(var(--tblr-bg-surface-rgb), 0.75) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px var(--tblr-border-style) rgba(var(--tblr-border-color-rgb), 0.5) !important;
+}
+
+/* Settings floating button styles */
+.settings {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 1050;
+}
+
+.btn-floating {
+  border-radius: 50% !important;
+  width: 3.5rem;
+  height: 3.5rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Disable focus rings globally */
+*:focus,
+*:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus,
+.form-selectgroup-input:focus + .form-selectgroup-label,
+.btn:focus,
+.btn:active:focus,
+.input-group-flat:focus-within {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Ensure input-group-flat elements merge seamlessly */
+.input-group-flat .form-control:not(:last-child) {
+  border-right: 0 !important;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+.input-group-flat .input-group-text:not(:first-child) {
+  border-left: 0 !important;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
