@@ -92,7 +92,8 @@ export type WSMessage =
   | ({ type: 'status'; video_id: number } & InspectionStatus)
   | { type: 'log';      level: 'info' | 'warning' | 'error'; message: string }
   | { type: 'finished' }
-  | { type: 'error';    message: string };
+  | { type: 'error';    message: string }
+  | { type: 'frame';    video_id: number; base64: string };
 
 // ─── Live WS accumulated state ────────────────────────────────────────────
 export interface LiveLog {

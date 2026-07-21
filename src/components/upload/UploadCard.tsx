@@ -143,6 +143,7 @@ export const UploadCard: React.FC = () => {
           hasStatus={live.hasStatus}
           lastLog={lastLog}
           elapsedSeconds={elapsedSeconds}
+          progress={live.progress}
         />
       )}
 

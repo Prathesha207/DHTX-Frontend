@@ -11,6 +11,7 @@ interface LiveInferenceStateProps {
   currentFrame?: number;
   cycle?: number;
   videoRunId?: number | null;
+  progress?: number;
 }
 
 const TUBE_ROWS: { key: TubeLabel; name: string; color: string }[] = [
@@ -37,99 +38,48 @@ const ORDER_STYLE: Record<string, { fg: string; label: string }> = {
 };
 
 export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
-  videoFile,
   status,
   hasStatus = status != null,
   lastLog,
   elapsedSeconds = 0,
   videoRunId,
+  progress = 0,
 }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const blobUrlRef = useRef<string | null>(null);
-  
-  // Track whether the video element has received enough data to display a frame
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [videoReady, setVideoReady] = useState(false);
-  const [videoError, setVideoError] = useState<string | null>(null);
-  const [useMjpegFallback, setUseMjpegFallback] = useState(false);
-  
-  const isUnsupported = videoFile && (
-    videoFile.name.toLowerCase().endsWith('.avi') || 
-    videoFile.name.toLowerCase().endsWith('.mkv') || 
-    videoFile.name.toLowerCase().endsWith('.wmv')
-  );
-
-  const apiBase = (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || 'http://localhost:8000';
-  const mjpegUrl = videoRunId ? `${apiBase}/video-runs/${videoRunId}/stream-preview` : null;
 
   useEffect(() => {
-    if (isUnsupported) {
-      setUseMjpegFallback(true);
-      setVideoReady(true);
-      return;
-    }
-  }, [isUnsupported]);
+    const handleFrame = (e: Event) => {
+      const customEvent = e as CustomEvent<{ videoId: number; base64: string }>;
+      
+      // If we are looking at a specific video run, ignore frames for other videos
+      if (videoRunId && customEvent.detail.videoId !== videoRunId) return; 
 
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
 
-    if (!videoFile) {
-      setVideoReady(false);
-      setVideoError('No video file provided.');
-      return;
-    }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    if (useMjpegFallback) {
-      return;
-    }
-
-    setVideoError(null);
-
-    // Revoke any previous object URL to avoid memory leaks
-    if (blobUrlRef.current) {
-      URL.revokeObjectURL(blobUrlRef.current);
-    }
-
-    const url = URL.createObjectURL(videoFile);
-    blobUrlRef.current = url;
-
-    const handleCanPlay = () => {
-      setVideoReady(true);
-      setVideoError(null);
-      vid.play().catch(() => {
-        // Autoplay blocked; user can tap to play
-      });
+      const img = new Image();
+      img.onload = () => {
+        // Match canvas logical size to the incoming frame resolution once
+        if (canvas.width !== img.width || canvas.height !== img.height) {
+          canvas.width = img.width;
+          canvas.height = img.height;
+        }
+        ctx.drawImage(img, 0, 0);
+        
+        if (!videoReady) {
+          setVideoReady(true);
+        }
+      };
+      img.src = `data:image/jpeg;base64,${customEvent.detail.base64}`;
     };
 
-    const handleError = () => {
-      // If native playback fails, attempt MJPEG fallback
-      if (mjpegUrl) {
-        console.warn('Native video playback failed. Falling back to MJPEG stream.');
-        setUseMjpegFallback(true);
-        setVideoReady(true);
-      } else {
-        setVideoReady(false);
-        setVideoError('Browser could not load this video for preview.');
-      }
-    };
-
-    vid.addEventListener('canplay', handleCanPlay);
-    vid.addEventListener('error', handleError);
-
-    vid.src = url;
-    vid.load();
-
-    return () => {
-      vid.removeEventListener('canplay', handleCanPlay);
-      vid.removeEventListener('error', handleError);
-      if (blobUrlRef.current) {
-        URL.revokeObjectURL(blobUrlRef.current);
-        blobUrlRef.current = null;
-      }
-      setVideoReady(false);
-      setVideoError(null);
-    };
-  }, [videoFile, useMjpegFallback, mjpegUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener('inference-frame', handleFrame);
+    return () => window.removeEventListener('inference-frame', handleFrame);
+  }, [videoRunId, videoReady]);
 
   const formatElapsed = (sec: number): string => {
     const mins = Math.floor(sec / 60);
@@ -149,68 +99,30 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
       className="position-relative d-flex justify-content-center align-items-center bg-black rounded-3 overflow-hidden"
       style={{ flex: 1, minHeight: '340px' }}
     >
-      {/* For unsupported formats, use MJPEG backend stream. Else native video tag */}
-      {useMjpegFallback && mjpegUrl ? (
-         <img 
-           src={mjpegUrl} 
-           style={{
-             width: '100%',
-             height: '100%',
-             objectFit: 'cover',
-             position: 'absolute',
-             top: 0,
-             left: 0,
-           }} 
-           alt="Live Stream Preview"
-         />
-      ) : (
-        <video
-          ref={videoRef}
-          muted
-          loop
-          playsInline
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            display: videoReady ? 'block' : 'none',
-          }}
-          onClick={(e) => {
-            // Tap to play if browser blocked autoplay
-            const v = e.currentTarget;
-            if (v.paused) v.play().catch(() => {});
-          }}
-        />
-      )}
+      {/* High-Performance Canvas for Base64 frames */}
+      <canvas
+        ref={canvasRef}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          display: videoReady ? 'block' : 'none',
+        }}
+      />
 
-      {/* Loading / waiting overlay — shown until video can play */}
-      {!videoReady && !useMjpegFallback && (
+      {/* Loading / waiting overlay */}
+      {!videoReady && (
         <div
           className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-2"
           style={{ background: 'radial-gradient(circle, rgba(10,18,35,0.95) 0%, rgba(0,0,0,1) 100%)' }}
         >
-          {videoError ? (
-            <div className="text-secondary small font-monospace text-center px-4">
-              <div className="text-warning mb-2" style={{ fontSize: '1.5rem' }}>⚠</div>
-              <div>{videoError}</div>
-            </div>
-          ) : videoFile ? (
-            <>
-              <div className="spinner-border spinner-border-sm text-primary" role="status" />
-              <div className="text-secondary small font-monospace">Buffering video preview…</div>
-            </>
-          ) : (
-            <div className="text-secondary small font-monospace text-center px-4">
-              <div className="spinner-border spinner-border-sm text-secondary mb-2" role="status" />
-              <div>Video file not available — check upload flow.</div>
-            </div>
-          )}
+          <div className="spinner-border spinner-border-sm text-primary" role="status" />
+          <div className="text-secondary small font-monospace">Waiting for inference engine...</div>
         </div>
       )}
-
 
       {/* LIVE badge */}
       <div
@@ -351,45 +263,69 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
         <div style={{ color: orderStyle.fg, fontWeight: 700 }}>{orderStyle.label}</div>
       </div>
 
-      {/* Bottom stats bar */}
+      {/* Bottom stats bar with Shorts-style Progress Bar */}
       <div
-        className="position-absolute w-100 px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-3 text-white"
+        className="position-absolute w-100 text-white"
         style={{
           bottom: 0,
           left: 0,
           zIndex: 3,
           backgroundColor: 'rgba(10,10,10,0.85)',
           backdropFilter: 'blur(8px)',
-          borderTop: '1px solid rgba(255,255,255,0.1)',
         }}
       >
-        <div className="d-flex align-items-center gap-4 font-monospace small" style={{ opacity: hasStatus ? 1 : 0.35 }}>
-          <div>
-            <span className="text-muted mr-1">FPS</span>{' '}
-            <span className="text-success font-weight-bold">{status?.fps ?? 0}</span>
-          </div>
-          <div>
-            <span className="text-muted mr-1">FRAME</span>{' '}
-            <span className="font-weight-bold">{status?.frame ?? 0}</span>
-          </div>
-          <div>
-            <span className="text-muted mr-1">LIVE INFER</span>{' '}
-            <span className="text-primary font-weight-bold">{status?.infer_frames ?? 0}f</span>
-          </div>
-          <div>
-            <span className="text-muted mr-1">SEQ STABLE</span>{' '}
-            <span className="font-weight-bold">
-              {status?.seq_stable ?? 0}/{status?.seq_stable_min ?? '-'}
-            </span>
-          </div>
-          <div className="d-none d-sm-block text-truncate" style={{ maxWidth: '200px' }}>
-            <span className="text-muted mr-1">STATUS</span>{' '}
-            <span className="text-info">{lastLog || 'Running inference...'}</span>
-          </div>
+        {/* YouTube Shorts-style progress bar */}
+        <div 
+          className="position-absolute w-100"
+          style={{
+            top: 0,
+            left: 0,
+            height: '2px',
+            backgroundColor: 'rgba(255,255,255,0.15)',
+            zIndex: 4,
+          }}
+        >
+          <motion.div
+            style={{ height: '100%', backgroundColor: '#2d9bf0' }}
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            transition={{ ease: "linear", duration: 0.3 }}
+          />
         </div>
-        <div className="font-monospace small">
-          <span className="text-muted mr-1">ELAPSED</span>{' '}
-          <span className="font-weight-bold">{formatElapsed(elapsedSeconds)}</span>
+
+        {/* Footer content */}
+        <div 
+          className="w-100 px-3 py-2 d-flex flex-wrap align-items-center justify-content-between gap-3"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
+        >
+          <div className="d-flex align-items-center gap-4 font-monospace small" style={{ opacity: hasStatus ? 1 : 0.35 }}>
+            <div>
+              <span className="text-muted mr-1">FPS</span>{' '}
+              <span className="text-success font-weight-bold">{status?.fps ?? 0}</span>
+            </div>
+            <div>
+              <span className="text-muted mr-1">FRAME</span>{' '}
+              <span className="font-weight-bold">{status?.frame ?? 0}</span>
+            </div>
+            <div>
+              <span className="text-muted mr-1">LIVE INFER</span>{' '}
+              <span className="text-primary font-weight-bold">{status?.infer_frames ?? 0}f</span>
+            </div>
+            <div>
+              <span className="text-muted mr-1">SEQ STABLE</span>{' '}
+              <span className="font-weight-bold">
+                {status?.seq_stable ?? 0}/{status?.seq_stable_min ?? '-'}
+              </span>
+            </div>
+            <div className="d-none d-sm-block text-truncate" style={{ maxWidth: '200px' }}>
+              <span className="text-muted mr-1">STATUS</span>{' '}
+              <span className="text-info">{lastLog || 'Running inference...'}</span>
+            </div>
+          </div>
+          <div className="font-monospace small">
+            <span className="text-muted mr-1">ELAPSED</span>{' '}
+            <span className="font-weight-bold">{formatElapsed(elapsedSeconds)}</span>
+          </div>
         </div>
       </div>
     </motion.div>

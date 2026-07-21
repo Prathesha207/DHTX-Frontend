@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { VideoRunResponse } from '@/types/inference';
-import { excelReportUrl, outputVideoUrl } from '@/services/videoService';
+import { openBatchFolder, batchSummaryUrl } from '@/services/videoService';
 
 interface BatchResultsListProps {
   videos: VideoRunResponse[];
@@ -9,15 +9,51 @@ interface BatchResultsListProps {
   onReset: () => void;
 }
 
+interface BatchSummary {
+  videos_processed: number;
+  total_cycles: number;
+  normal: number;
+  anomaly: number;
+  unknown: number;
+}
+
 export const BatchResultsList: React.FC<BatchResultsListProps> = ({ videos, elapsedSeconds, onReset }) => {
-  const completed = videos.filter((v) => v.status === 'completed').length;
-  const failed = videos.filter((v) => v.status === 'failed').length;
+  const [summary, setSummary] = useState<BatchSummary | null>(null);
+  const [openingFolder, setOpeningFolder] = useState(false);
+
+  const completed = videos.filter((v) => v.status === 'completed' || v.status === 'failed').length;
+  const batchId = videos.length > 0 ? videos[0].batch_id : null;
+
+  useEffect(() => {
+    if (batchId) {
+      // Fetch the generated summary.json
+      fetch(batchSummaryUrl(batchId))
+        .then(res => {
+          if (!res.ok) throw new Error('Summary not ready');
+          return res.json();
+        })
+        .then(data => setSummary(data))
+        .catch(err => console.error('Could not load batch summary:', err));
+    }
+  }, [batchId]);
 
   const formatElapsed = (sec: number): string => {
     const mins = Math.floor(sec / 60);
-    const secs = Math.floor(sec % 60);
-    if (mins === 0) return `${secs}s`;
-    return `${mins}m ${secs}s`;
+    if (mins === 0) return `${Math.floor(sec)} sec`;
+    return `${mins} min`;
+  };
+
+  const handleOpenFolder = async () => {
+    if (!batchId) return;
+    setOpeningFolder(true);
+    try {
+      await openBatchFolder(batchId);
+    } catch (err) {
+      console.error(err);
+      alert('Failed to open folder. It may not exist on the server.');
+    } finally {
+      setOpeningFolder(false);
+    }
   };
 
   return (
@@ -26,61 +62,72 @@ export const BatchResultsList: React.FC<BatchResultsListProps> = ({ videos, elap
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.4 }}
-      className="d-flex flex-column w-100 py-3"
+      className="d-flex flex-column align-items-center justify-content-center w-100 py-4 h-100"
     >
-      <div className="d-flex align-items-center justify-content-between mb-3">
-        <div>
-          <h3 className="m-0" style={{ fontWeight: 600 }}>Batch Complete</h3>
-          <div className="text-secondary small">
-            {completed} completed · {failed} failed · {formatElapsed(elapsedSeconds)} total
-          </div>
-        </div>
-        <button type="button" className="btn btn-outline-secondary rounded-3" onClick={onReset}>
-          Run Another Batch
-        </button>
-      </div>
-
-      <div className="card">
-        <div className="list-group list-group-flush">
-          {videos.map((v) => (
-            <div key={v.id} className="list-group-item py-2 px-3 d-flex align-items-center justify-content-between">
-              <div className="text-truncate me-3" style={{ maxWidth: '40%' }} title={v.input_filename}>
-                <div className="text-truncate font-weight-medium">{v.input_filename}</div>
-                {v.status === 'failed' && v.error_message && (
-                  <div className="text-danger small text-truncate">{v.error_message}</div>
-                )}
-              </div>
-
-              <div className="d-flex align-items-center gap-2">
-                {v.status === 'completed' && <span className="badge bg-success-lt">Completed</span>}
-                {v.status === 'failed' && <span className="badge bg-danger-lt">Failed</span>}
-                {v.status !== 'completed' && v.status !== 'failed' && (
-                  <span className="badge bg-secondary-lt">{v.status}</span>
-                )}
-
-                {v.output_video_path && (
-                  <a
-                    href={outputVideoUrl(v.output_video_path)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn btn-sm btn-outline-primary"
-                  >
-                    View Video
-                  </a>
-                )}
-
-                {v.excel_report_path ? (
-                  <a href={excelReportUrl(v.id)} download className="btn btn-sm btn-primary">
-                    Download .xlsx
-                  </a>
-                ) : (
-                  <button type="button" className="btn btn-sm btn-primary" disabled>
-                    No Report
-                  </button>
-                )}
-              </div>
+      <div className="card text-center shadow-lg" style={{ maxWidth: '500px', width: '100%', border: '1px solid rgba(255,255,255,0.1)' }}>
+        <div className="card-body p-5">
+          <h2 className="mb-4 fw-bold">Batch Complete</h2>
+          
+          <div className="mb-4 text-start bg-dark p-4 rounded-3 font-monospace" style={{ fontSize: '1rem', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div className="d-flex justify-content-between mb-2">
+              <span className="text-secondary">Videos Processed:</span>
+              <span className="text-white fw-bold">{completed}</span>
             </div>
-          ))}
+            
+            <hr style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+            
+            <div className="d-flex justify-content-between mb-2">
+              <span className="text-secondary">NORMAL:</span>
+              <span style={{ color: '#3ecf6e', fontWeight: 600 }}>{summary?.normal ?? '-'}</span>
+            </div>
+            <div className="d-flex justify-content-between mb-2">
+              <span className="text-secondary">ANOMALY:</span>
+              <span style={{ color: '#e5484d', fontWeight: 600 }}>{summary?.anomaly ?? '-'}</span>
+            </div>
+            <div className="d-flex justify-content-between mb-2">
+              <span className="text-secondary">UNKNOWN:</span>
+              <span style={{ color: '#e0b23c', fontWeight: 600 }}>{summary?.unknown ?? '-'}</span>
+            </div>
+            
+            <hr style={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+            
+            <div className="d-flex justify-content-between mb-3">
+              <span className="text-secondary">Processing Time:</span>
+              <span className="text-white">{formatElapsed(elapsedSeconds)}</span>
+            </div>
+
+            <div className="text-success small fw-bold mt-4 mb-1">
+              <i className="ti ti-check me-2"></i> Inspection Logs Ready
+            </div>
+            <div className="text-success small fw-bold">
+              <i className="ti ti-check me-2"></i> Output Folder Ready
+            </div>
+          </div>
+
+          <div className="d-flex flex-column gap-2 mb-4">
+            <button 
+              type="button" 
+              className="btn btn-primary rounded-3 w-100 py-2 fw-bold"
+              onClick={handleOpenFolder}
+              disabled={openingFolder || !batchId}
+            >
+              {openingFolder ? 'Opening...' : 'View Output Folder'}
+            </button>
+            
+            {batchId && summary && (
+              <a 
+                href={batchSummaryUrl(batchId)} 
+                download="summary.json"
+                className="btn btn-outline-secondary rounded-3 w-100 py-2"
+              >
+                Download Summary
+              </a>
+            )}
+          </div>
+
+          <button type="button" className="btn btn-link text-secondary text-decoration-none" onClick={onReset}>
+            Start Another Batch
+          </button>
         </div>
       </div>
     </motion.div>

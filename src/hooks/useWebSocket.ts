@@ -89,6 +89,11 @@ export function useLiveInference(batchId: number | null) {
                 timestamp: new Date().toISOString()
               }];
               break;
+            case 'frame':
+              window.dispatchEvent(new CustomEvent('inference-frame', { 
+                detail: { videoId: msg.video_id, base64: msg.base64 } 
+              }));
+              return prev; // Do not trigger a re-render for every frame
           }
           return next;
         });

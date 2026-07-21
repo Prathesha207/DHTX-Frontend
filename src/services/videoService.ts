@@ -40,3 +40,18 @@ export function outputVideoUrl(outputVideoPath: string): string {
 export function excelReportUrl(videoRunId: number): string {
   return `${getApiBase()}/video-runs/${videoRunId}/report`;
 }
+
+/**
+ * Open the batch's output folder in Windows Explorer (if server supports it).
+ */
+export async function openBatchFolder(batchId: number): Promise<void> {
+  const res = await fetch(`${getApiBase()}/batches/${batchId}/open`);
+  if (!res.ok) throw new Error(`Failed to open folder: ${res.status}`);
+}
+
+/**
+ * Get URL to download the batch's summary.json.
+ */
+export function batchSummaryUrl(batchId: number): string {
+  return `${getApiBase()}/batches/${batchId}/summary`;
+}

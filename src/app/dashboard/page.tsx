@@ -15,7 +15,7 @@ import UploadingState from '@/components/upload/UploadingState';
 import PreparingState from '@/components/upload/PreparingState';
 import LiveInferenceState from '@/components/upload/LiveInferenceState';
 import CompletedState from '@/components/upload/CompletedState';
-import BatchFileList from '@/components/upload/BatchFileList';
+import BatchProgressHeader from '@/components/upload/BatchProgressHeader';
 import BatchResultsList from '@/components/upload/BatchResultsList';
 
 // Services
@@ -91,7 +91,7 @@ export default function DashboardPage() {
         const load = () => {
             getBatchVideoRuns(batchId)
                 .then((v) => { if (!cancelled) setBatchVideos(v); })
-                .catch(() => {});
+                .catch(() => { });
         };
         load();
         const id = setInterval(load, 3000);
@@ -103,8 +103,8 @@ export default function DashboardPage() {
     const [finalCycles, setFinalCycles] = useState<CycleResponse[]>([]);
     useEffect(() => {
         if (inferenceStatus !== 'completed' || mode !== 'video' || !videoRunId) return;
-        getVideoRun(videoRunId).then(setSingleVideo).catch(() => {});
-        getCyclesByVideoRun(videoRunId).then(setFinalCycles).catch(() => {});
+        getVideoRun(videoRunId).then(setSingleVideo).catch(() => { });
+        getCyclesByVideoRun(videoRunId).then(setFinalCycles).catch(() => { });
     }, [inferenceStatus, mode, videoRunId]);
 
     if (!mounted) return null;
@@ -263,16 +263,48 @@ export default function DashboardPage() {
                                         hasStatus={live.hasStatus}
                                         lastLog={lastLogMsg}
                                         elapsedSeconds={elapsedSecs}
+                                        progress={live.progress}
                                     />
                                 )}
 
-                                {inferenceStatus === 'running' && mode === 'folder' && (
-                                    <BatchFileList
-                                        videos={batchVideos}
-                                        statusByVideo={live.statusByVideo}
-                                        progressByVideo={live.progressByVideo}
-                                    />
-                                )}
+                                {inferenceStatus === 'running' && mode === 'folder' && (() => {
+                                    const startedVideoIds = new Set([
+                                        ...Object.keys(live.progressByVideo).map(Number),
+                                        ...Object.keys(live.statusByVideo).map(Number)
+                                    ]);
+
+                                    let activeIndex = 0;
+                                    for (let i = 0; i < batchVideos.length; i++) {
+                                        if (startedVideoIds.has(batchVideos[i].id)) {
+                                            activeIndex = i;
+                                        }
+                                    }
+
+                                    const activeVideo = batchVideos[activeIndex];
+
+                                    const dynamicVideos = batchVideos.map((v, i) => ({
+                                        ...v,
+                                        status: (i < activeIndex) ? 'completed' : v.status
+                                    }));
+
+                                    const activeStatus = activeVideo ? live.statusByVideo[activeVideo.id] : null;
+                                    const activeProgress = activeVideo ? (live.progressByVideo[activeVideo.id]?.progress || 0) : 0;
+
+                                    return (
+                                        <div className="d-flex flex-column h-100" style={{ flex: 1, minHeight: 0 }}>
+                                            <BatchProgressHeader videos={dynamicVideos as any} currentVideo={activeVideo || null} />
+                                            <LiveInferenceState
+                                                videoFile={undefined}
+                                                videoRunId={activeVideo?.id}
+                                                status={activeStatus}
+                                                hasStatus={!!activeStatus}
+                                                lastLog={lastLogMsg}
+                                                elapsedSeconds={elapsedSecs}
+                                                progress={activeProgress}
+                                            />
+                                        </div>
+                                    );
+                                })()}
 
                                 {inferenceStatus === 'completed' && mode === 'video' && (
                                     <CompletedState
@@ -315,7 +347,7 @@ export default function DashboardPage() {
 
                             {/* Stats row – visible while inference is running */}
                             {(inferenceStatus === 'running' || inferenceStatus === 'preparing') && (
-                                <div className="card card-sm">
+                                <div className="card">
                                     <div className="card-body py-2">
                                         <div className="row g-2 text-center">
                                             <div className="col-4">

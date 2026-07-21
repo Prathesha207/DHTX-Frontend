@@ -1,5 +1,12 @@
 import React from 'react';
-import * as Icons from '@tabler/icons-react';
+import {
+  IconHome, IconPackage, IconCheckbox, IconStar, IconLayout2, IconPuzzle, IconGift, IconLifebuoy, IconHeart,
+  IconAlertTriangle, IconArrowLeft, IconBell, IconBrandFacebook, IconBrandTwitter, IconCalendar, IconCheck,
+  IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
+  IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
+  IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
+  IconHelp
+} from '@tabler/icons-react';
 
 interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, 'stroke'> {
   name: string;
@@ -8,11 +15,15 @@ interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, 'stroke'> {
   stroke?: number;
 }
 
-interface TablerIconComponentProps {
-  className?: string;
-  size?: string | number;
-  stroke?: number;
-}
+// Manually mapping icons used in the template to avoid `import * as Icons` which freezes Turbopack
+const IconRegistry: Record<string, React.ComponentType<any>> = {
+  IconHome, IconPackage, IconCheckbox, IconStar, IconLayout2, IconPuzzle, IconGift, IconLifebuoy, IconHeart,
+  IconAlertTriangle, IconArrowLeft, IconBell, IconBrandFacebook, IconBrandTwitter, IconCalendar, IconCheck,
+  IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
+  IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
+  IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
+  IconHelp
+};
 
 export const Icon: React.FC<IconProps> = ({ name, className = 'icon', size, stroke = 2, ...props }) => {
   // Convert tabler-icon-name (kebab-case) to IconPascalCase
@@ -21,12 +32,12 @@ export const Icon: React.FC<IconProps> = ({ name, className = 'icon', size, stro
     .map(word => word.charAt(0).toUpperCase() + word.slice(1))
     .join('');
 
-  // Lookup the icon in the imported list
-  const IconComponent = (Icons as unknown as Record<string, React.ComponentType<TablerIconComponentProps>>)[pascalCaseName];
+  // Lookup the icon in the explicit registry
+  const IconComponent = IconRegistry[pascalCaseName];
 
   if (!IconComponent) {
-    // Return a fallback question mark icon or similar if the icon is not found
-    const Fallback = Icons.IconHelp;
+    // If you need more icons, add them to the IconRegistry above
+    const Fallback = IconHelp;
     return <Fallback className={className} size={size} stroke={stroke} {...props} />;
   }
 
