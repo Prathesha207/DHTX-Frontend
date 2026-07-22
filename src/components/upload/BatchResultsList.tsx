@@ -15,6 +15,7 @@ interface BatchSummary {
   normal: number;
   anomaly: number;
   unknown: number;
+  failed: number;
 }
 
 export const BatchResultsList: React.FC<BatchResultsListProps> = ({ videos, elapsedSeconds, onReset }) => {
@@ -87,6 +88,10 @@ export const BatchResultsList: React.FC<BatchResultsListProps> = ({ videos, elap
             <div className="d-flex justify-content-between mb-2">
               <span className="text-secondary">UNKNOWN:</span>
               <span style={{ color: '#e0b23c', fontWeight: 600 }}>{summary?.unknown ?? '-'}</span>
+            </div>
+            <div className="d-flex justify-content-between mb-2">
+              <span className="text-secondary">FAILED:</span>
+              <span className="text-danger fw-bold">{summary?.failed ?? '-'}</span>
             </div>
             
             <hr style={{ borderColor: 'rgba(255,255,255,0.1)' }} />

@@ -138,10 +138,8 @@ export const UploadCard: React.FC = () => {
       {inferenceStatus === 'running' && mode === 'video' && (
         <LiveInferenceState
           key="running-video"
-          videoFile={files[0]?.file}
           status={live.status}
           hasStatus={live.hasStatus}
-          lastLog={lastLog}
           elapsedSeconds={elapsedSeconds}
           progress={live.progress}
         />
@@ -150,6 +148,7 @@ export const UploadCard: React.FC = () => {
       {inferenceStatus === 'running' && mode === 'folder' && (
         <BatchFileList
           key="running-folder"
+          batchId={batchId}
           videos={batchVideos}
           statusByVideo={live.statusByVideo}
           progressByVideo={live.progressByVideo}

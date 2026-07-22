@@ -9,6 +9,8 @@ export function useLiveInference(batchId: number | null) {
     progress: 0,
     cycles: [],
     logs: [],
+    events: [],
+    capabilities: null,
     status: null,
     hasStatus: false,
     statusByVideo: {},
@@ -22,6 +24,14 @@ export function useLiveInference(batchId: number | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const maxReconnectAttempts = 5;
+
+  useEffect(() => {
+    const handleClearLogs = () => {
+      setLiveState(prev => ({ ...prev, logs: [] }));
+    };
+    window.addEventListener('clear-live-logs', handleClearLogs);
+    return () => window.removeEventListener('clear-live-logs', handleClearLogs);
+  }, []);
 
   const connect = useCallback(function connectFn(attempt: number = 0) {
     if (!batchId) return;
@@ -62,20 +72,33 @@ export function useLiveInference(batchId: number | null) {
               next.cycles = [...prev.cycles, { cycle: msg.cycle, verdict: msg.verdict }];
               break;
             case 'status': {
-              // eslint-disable-next-line @typescript-eslint/no-unused-vars
-              const { type, video_id, ...rest } = msg;
-              next.status = rest;
+              const { type, batch_id, video_run_id, timestamp, ...rest } = msg as any;
+              next.status = rest as any;
               next.hasStatus = true;
-              next.currentFrame = rest.frame;
-              next.statusByVideo = { ...prev.statusByVideo, [video_id]: rest };
+              next.currentFrame = rest.frame_stats?.frames_read ?? next.currentFrame;
+              next.statusByVideo = { ...prev.statusByVideo, [video_run_id]: rest as any };
+              break;
+            }
+            case 'event': {
+              const { type, batch_id, video_run_id, timestamp, event, ...payload } = msg as any;
+              next.events = [...prev.events, {
+                id: `${timestamp}-${Math.random()}`,
+                event,
+                payload,
+                timestamp
+              }];
+              break;
+            }
+            case 'capabilities': {
+              next.capabilities = { models: (msg as any).models };
               break;
             }
             case 'log':
               next.logs = [...prev.logs, {
                 id: Date.now() + Math.random(),
-                level: msg.level,
-                message: msg.message,
-                timestamp: new Date().toISOString()
+                level: (msg as any).level,
+                message: (msg as any).message,
+                timestamp: (msg as any).timestamp || new Date().toISOString()
               }];
               break;
             case 'finished':
@@ -91,7 +114,7 @@ export function useLiveInference(batchId: number | null) {
               break;
             case 'frame':
               window.dispatchEvent(new CustomEvent('inference-frame', { 
-                detail: { videoId: msg.video_id, base64: msg.base64 } 
+                detail: { videoId: msg.video_run_id, base64: msg.base64 } 
               }));
               return prev; // Do not trigger a re-render for every frame
           }

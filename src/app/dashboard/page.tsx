@@ -17,9 +17,11 @@ import LiveInferenceState from '@/components/upload/LiveInferenceState';
 import CompletedState from '@/components/upload/CompletedState';
 import BatchProgressHeader from '@/components/upload/BatchProgressHeader';
 import BatchResultsList from '@/components/upload/BatchResultsList';
+import LiveProgressPanel from '@/components/upload/LiveProgressPanel';
+import LiveTerminalLogViewer from '@/components/upload/LiveTerminalLogViewer';
 
 // Services
-import { getVideoRun, getBatchVideoRuns, outputVideoUrl } from '@/services/videoService';
+import { getVideoRun, getBatchVideoRuns, outputVideoUrl, batchSummaryUrl } from '@/services/videoService';
 import { getCyclesByVideoRun } from '@/services/cycleService';
 import { CycleResponse, VideoRunResponse, LiveLog } from '@/types/inference';
 
@@ -133,6 +135,23 @@ export default function DashboardPage() {
         if (level === 'warning') return 'alert-triangle';
         return 'info-circle';
     };
+
+    let activeVideoToPass: VideoRunResponse | null = null;
+    if (mode === 'folder' && batchVideos.length > 0) {
+        const startedVideoIds = new Set([
+            ...Object.keys(live.progressByVideo).map(Number),
+            ...Object.keys(live.statusByVideo).map(Number)
+        ]);
+        let activeIndex = 0;
+        for (let i = 0; i < batchVideos.length; i++) {
+            if (startedVideoIds.has(batchVideos[i].id)) {
+                activeIndex = i;
+            }
+        }
+        activeVideoToPass = batchVideos[activeIndex] || null;
+    } else if (mode === 'video') {
+        activeVideoToPass = singleVideo;
+    }
 
     return (
         <LayoutShell hideFooter={true} noContainer={true} fullHeight={true}>
@@ -257,13 +276,13 @@ export default function DashboardPage() {
 
                                 {inferenceStatus === 'running' && mode === 'video' && (
                                     <LiveInferenceState
-                                        videoFile={files.length > 0 ? files[0].file : undefined}
                                         videoRunId={videoRunId}
                                         status={live.status}
                                         hasStatus={live.hasStatus}
-                                        lastLog={lastLogMsg}
                                         elapsedSeconds={elapsedSecs}
                                         progress={live.progress}
+                                        events={live.events}
+                                        capabilities={live.capabilities}
                                     />
                                 )}
 
@@ -292,15 +311,15 @@ export default function DashboardPage() {
 
                                     return (
                                         <div className="d-flex flex-column h-100" style={{ flex: 1, minHeight: 0 }}>
-                                            <BatchProgressHeader videos={dynamicVideos as any} currentVideo={activeVideo || null} />
+                                            <BatchProgressHeader videos={dynamicVideos as any} currentVideo={activeVideo || null} currentProgress={activeProgress} />
                                             <LiveInferenceState
-                                                videoFile={undefined}
                                                 videoRunId={activeVideo?.id}
                                                 status={activeStatus}
                                                 hasStatus={!!activeStatus}
-                                                lastLog={lastLogMsg}
                                                 elapsedSeconds={elapsedSecs}
                                                 progress={activeProgress}
+                                                events={live.events}
+                                                capabilities={live.capabilities}
                                             />
                                         </div>
                                     );
@@ -345,81 +364,26 @@ export default function DashboardPage() {
                     <div className="col-dash-side sidebar-scrollable">
                         <div className="d-flex flex-column gap-3" style={{ minHeight: 'min-content', height: '100%' }}>
 
-                            {/* Stats row – visible while inference is running */}
+                            {/* Stats row / Live Progress Panel – visible while inference is running */}
                             {(inferenceStatus === 'running' || inferenceStatus === 'preparing') && (
-                                <div className="card">
-                                    <div className="card-body py-2">
-                                        <div className="row g-2 text-center">
-                                            <div className="col-4">
-                                                <div className="text-secondary" style={{ fontSize: '0.7rem' }}>FRAME</div>
-                                                <div className="font-weight-bold" style={{ fontSize: '1rem', fontFamily: 'monospace' }}>
-                                                    {live.status?.frame ?? live.currentFrame ?? 0}
-                                                </div>
-                                            </div>
-                                            <div className="col-4">
-                                                <div className="text-secondary" style={{ fontSize: '0.7rem' }}>FPS</div>
-                                                <div className="font-weight-bold text-success" style={{ fontSize: '1rem', fontFamily: 'monospace' }}>
-                                                    {live.status?.fps ?? 0}
-                                                </div>
-                                            </div>
-                                            <div className="col-4">
-                                                <div className="text-secondary" style={{ fontSize: '0.7rem' }}>CYCLE</div>
-                                                <div className="font-weight-bold text-primary" style={{ fontSize: '1rem', fontFamily: 'monospace' }}>
-                                                    {live.status?.cycle_no ?? 0}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                                <LiveProgressPanel
+                                    live={live}
+                                    batchId={batchId}
+                                    video={activeVideoToPass}
+                                    batchVideos={batchVideos}
+                                    elapsedSeconds={elapsedSecs}
+                                />
                             )}
 
                             {/* Live Logs panel */}
-                            <div className="card d-flex flex-column" style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
-                                <div className="card-header d-flex align-items-center justify-content-between py-2">
-                                    <h3 className="card-title mb-0" style={{ fontSize: '0.85rem' }}>
-                                        Live Logs
-                                    </h3>
-                                    {live.wsConnected && (
-                                        <span className="d-flex align-items-center gap-1" style={{ fontSize: '0.7rem', color: '#3ecf6e' }}>
-                                            <span className="rounded-circle" style={{ width: 7, height: 7, display: 'inline-block', background: '#3ecf6e' }} />
-                                            Connected
-                                        </span>
-                                    )}
-                                    {live.wsReconnecting && (
-                                        <span className="d-flex align-items-center gap-1" style={{ fontSize: '0.7rem', color: '#e0b23c' }}>
-                                            <span className="spinner-border spinner-border-sm" style={{ width: 8, height: 8, borderWidth: '1.5px' }} />
-                                            Reconnecting…
-                                        </span>
-                                    )}
-                                </div>
-                                <div
-                                    className="card-body p-2 sidebar-scrollable"
-                                    style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}
-                                    ref={(el) => {
-                                        // Auto-scroll to bottom when new logs arrive
-                                        if (el) el.scrollTop = el.scrollHeight;
-                                    }}
-                                >
-                                    {live.logs.length === 0 ? (
-                                        <div className="text-secondary text-center py-4" style={{ fontSize: '0.8rem' }}>
-                                            {inferenceStatus === 'idle'
-                                                ? 'Upload a video to begin inference.'
-                                                : 'Waiting for logs…'}
-                                        </div>
-                                    ) : (
-                                        [...live.logs].reverse().map((log: LiveLog) => (
-                                            <div key={log.id} className="log-entry">
-                                                <span className={`log-icon ${logLevelStyle(log.level)}`}>
-                                                    <Icon name={logLevelIcon(log.level)} size={12} />
-                                                </span>
-                                                <span className={`log-msg ${logLevelStyle(log.level)}`}>
-                                                    {log.message}
-                                                </span>
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
+                            <LiveTerminalLogViewer 
+                                live={live}
+                                batchId={batchId}
+                                activeVideo={activeVideoToPass}
+                                batchVideos={batchVideos}
+                                elapsedSeconds={elapsedSecs}
+                                inferenceStatus={inferenceStatus}
+                            />
 
                         </div>
                     </div>

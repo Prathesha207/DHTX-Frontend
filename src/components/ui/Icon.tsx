@@ -5,7 +5,7 @@ import {
   IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
   IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
   IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
-  IconHelp
+  IconHelp, IconCopy, IconDownload
 } from '@tabler/icons-react';
 
 interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, 'stroke'> {
@@ -22,7 +22,7 @@ const IconRegistry: Record<string, React.ComponentType<any>> = {
   IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
   IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
   IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
-  IconHelp
+  IconHelp, IconCopy, IconDownload
 };
 
 export const Icon: React.FC<IconProps> = ({ name, className = 'icon', size, stroke = 2, ...props }) => {

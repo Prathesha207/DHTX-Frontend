@@ -7,6 +7,7 @@ import NavMenu from './NavMenu';
 import Icon from '../ui/Icon';
 import Dropdown from '../ui/Dropdown';
 import { useTheme } from '@/context/ThemeContext';
+import InferenceSettingsModal from '../settings/InferenceSettingsModal';
 
 
 interface NavbarProps {
@@ -16,6 +17,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ condensed = false }) => {
   const { theme, navbarSticky, setSettingsOpen } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [inferenceSettingsOpen, setInferenceSettingsOpen] = useState(false);
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -67,10 +69,11 @@ export const Navbar: React.FC<NavbarProps> = ({ condensed = false }) => {
                   href="#"
                   onClick={(e) => {
                     e.preventDefault();
+                    setInferenceSettingsOpen(true);
                   }}
                   className="nav-link px-0"
-                  title="Extra Settings"
-                  aria-label="Extra Settings"
+                  title="Inference Settings"
+                  aria-label="Inference Settings"
                 >
                   <Icon name="settings" />
                 </a>
@@ -92,6 +95,10 @@ export const Navbar: React.FC<NavbarProps> = ({ condensed = false }) => {
         </div>
       </header>
 
+      <InferenceSettingsModal 
+        isOpen={inferenceSettingsOpen} 
+        onClose={() => setInferenceSettingsOpen(false)} 
+      />
 
     </div>
   );

@@ -5,13 +5,13 @@ export type Verdict    = 'NORMAL' | 'ANOMALY' | 'UNKNOWN';
 
 // ─── Card state machine ───────────────────────────────────────────────────
 export type InferenceCardState =
-  | 'idle'       // waiting for user to drop / browse
-  | 'uploading'  // XHR in flight
-  | 'starting'   // POST /batches/{id}/start in flight
-  | 'preparing'  // WS connected, waiting for 'batch: running' (models loading)
-  | 'running'    // live inference — frames + logs arriving
-  | 'completed'  // finished, REST data fetched
-  | 'failed';    // any error
+  | 'idle'
+  | 'uploading'
+  | 'starting'
+  | 'preparing'
+  | 'running'
+  | 'completed'
+  | 'failed';
 
 // ─── REST response shapes ─────────────────────────────────────────────────
 export interface BatchResponse {
@@ -52,53 +52,79 @@ export interface CycleResponse {
 }
 
 // ─── Live inspection HUD state ─────────────────────────────────────────────
-// Mirrors exactly what the inference script used to only draw onto the video
-// frame (draw_hud / draw_production_status_bar) — now emitted as a [STATUS]
-// JSON line per ~5 frames (and on every state change) and broadcast here so
-// the UI can render it as real components instead of baked-in pixels.
-export type InspectionState =
-  | 'IDLE' | 'WARMUP' | 'INSPECT' | 'NORMAL' | 'ANOMALY' | 'PARTIAL' | 'HAND';
-
-export type TubeLabel = 'Yel' | 'Blu' | 'Pnk';
+// Replaced hardcoded ENUMs with dynamic interfaces populated by backend telemetry.
 
 export interface InspectionStatus {
-  frame: number;
-  fps: number;
-  state: InspectionState;
-  cycle_no: number;
-  passed: number;
-  failed: number;
-  unknown: number;
-  hand_in_roi: boolean;
-  socket_present: boolean;
-  tubes: Record<TubeLabel, 'Present' | 'Absent'>;
-  sequence: TubeLabel[];
-  order_status: 'OK' | 'ANOMALY' | 'PARTIAL' | 'N/A';
-  anomaly_counter: number;
-  warmup_frame: number;
-  warmup_retry: number;
-  infer_frames: number;
-  seq_stable: number;
-  seq_stable_min: number;
-  ok_votes: number;
-  anomaly_votes: number;
+  state: string; // E.g., 'MODEL1_VALIDATION'
+  progress: {
+    current: number;
+    target: number;
+    label: string;
+  };
+  models: Record<string, {
+    running: boolean;
+    elapsed_ms: number;
+    confidence?: number;
+    result?: string;
+  }>;
+  decision: {
+    socket: string;
+    hand: string;
+    tubes: Record<string, string>;
+    sequence: string[];
+    vote: string;
+  };
+  recording: {
+    active: boolean;
+    output: string;
+    frames_written: number;
+  };
+  perf: {
+    gpu: any;
+    cpu: number;
+    fps: number;
+    frame_time_ms: number;
+    encode_ms: number;
+  };
+  frame_stats: {
+    frames_read: number;
+    hand_ignored: number;
+    socket_lost: number;
+    m2_skipped: number;
+  };
+  cycle_stats: {
+    cycle: number;
+    current_verdict: string;
+    ok_votes: number;
+    anomaly_votes: number;
+    elapsed_s: number;
+  };
+}
+
+export interface LiveEvent {
+  id: string;
+  event: string;
+  payload: Record<string, any>;
+  timestamp: string;
 }
 
 // ─── WebSocket message shapes ─────────────────────────────────────────────
 export type WSMessage =
-  | { type: 'batch';    status: BatchStatus }
+  | { type: 'batch'; status: BatchStatus }
   | { type: 'progress'; video_id: number; progress: number; current_frame: number }
-  | { type: 'cycle';    cycle: number; verdict: Verdict }
-  | ({ type: 'status'; video_id: number } & InspectionStatus)
-  | { type: 'log';      level: 'info' | 'warning' | 'error'; message: string }
+  | { type: 'cycle'; cycle: number; verdict: Verdict }
+  | ({ type: 'status'; batch_id: number; video_run_id: number; timestamp: string } & InspectionStatus)
+  | { type: 'event'; batch_id: number; video_run_id: number; timestamp: string; event: string; [key: string]: any }
+  | { type: 'capabilities'; batch_id: number; video_run_id: number; timestamp: string; models: string[] }
+  | { type: 'log'; level: 'info' | 'warning' | 'error' | 'debug' | 'perf'; message: string; timestamp?: string }
   | { type: 'finished' }
-  | { type: 'error';    message: string }
-  | { type: 'frame';    video_id: number; base64: string };
+  | { type: 'error'; message: string }
+  | { type: 'frame'; batch_id: number; video_run_id: number; timestamp: string; base64: string };
 
 // ─── Live WS accumulated state ────────────────────────────────────────────
 export interface LiveLog {
   id: number;
-  level: 'info' | 'warning' | 'error';
+  level: 'info' | 'warning' | 'error' | 'debug' | 'perf';
   message: string;
   timestamp: string;
 }
@@ -114,15 +140,10 @@ export interface InferenceLiveState {
   progress: number;
   cycles: LiveCycle[];
   logs: LiveLog[];
+  events: LiveEvent[];
+  capabilities: { models: string[] } | null;
   status: InspectionStatus | null;
-  /** True once at least one real [STATUS] message has arrived for the
-   *  active video. Use this (not `status !== null`) to decide whether to
-   *  render the HUD or a "waiting for inference to start" loading state —
-   *  a video can be 'running' for a while (model load, warmup) before the
-   *  first status line lands. */
   hasStatus: boolean;
-  /** Per-video-id snapshots, for folder/multi-video batches where several
-   *  video_runs share one batch websocket. */
   statusByVideo: Record<number, InspectionStatus>;
   progressByVideo: Record<number, { progress: number; current_frame: number }>;
   finished: boolean;
@@ -130,3 +151,4 @@ export interface InferenceLiveState {
   wsReconnecting: boolean;
   reconnectAttempt: number;
 }
+
