@@ -1,6 +1,6 @@
 // ─── Batch / Video status ─────────────────────────────────────────────────
-export type BatchStatus = 'queued' | 'running' | 'completed' | 'failed';
-export type VideoStatus = 'queued' | 'running' | 'completed' | 'failed';
+export type BatchStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled';
+export type VideoStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled';
 export type Verdict    = 'NORMAL' | 'ANOMALY' | 'UNKNOWN';
 
 // ─── Card state machine ───────────────────────────────────────────────────
@@ -11,7 +11,8 @@ export type InferenceCardState =
   | 'preparing'
   | 'running'
   | 'completed'
-  | 'failed';
+  | 'failed'
+  | 'interrupted';
 
 // ─── REST response shapes ─────────────────────────────────────────────────
 export interface BatchResponse {
@@ -39,6 +40,9 @@ export interface VideoRunResponse {
   current_frame: number;
   total_frames: number | null;
   error_message: string | null;
+  duration_seconds: number | null;
+  started_at?: string | null;
+  completed_at?: string | null;
 }
 
 export interface CycleResponse {
@@ -53,6 +57,14 @@ export interface CycleResponse {
 
 // ─── Live inspection HUD state ─────────────────────────────────────────────
 // Replaced hardcoded ENUMs with dynamic interfaces populated by backend telemetry.
+
+export interface GpuPerfStats {
+  gpu_utilization_pct?: number;
+  gpu_allocated_gb?: number;
+  gpu_reserved_gb?: number;
+  gpu_total_gb?: number;
+  [key: string]: unknown;
+}
 
 export interface InspectionStatus {
   state: string; // E.g., 'MODEL1_VALIDATION'
@@ -80,9 +92,10 @@ export interface InspectionStatus {
     frames_written: number;
   };
   perf: {
-    gpu: any;
+    gpu?: GpuPerfStats | null;
     cpu: number;
     fps: number;
+    eta_s?: number;
     frame_time_ms: number;
     encode_ms: number;
   };
@@ -99,27 +112,30 @@ export interface InspectionStatus {
     anomaly_votes: number;
     elapsed_s: number;
   };
+  input_filename?: string;
 }
 
 export interface LiveEvent {
   id: string;
   event: string;
-  payload: Record<string, any>;
+  payload: Record<string, unknown>;
   timestamp: string;
 }
 
 // ─── WebSocket message shapes ─────────────────────────────────────────────
 export type WSMessage =
   | { type: 'batch'; status: BatchStatus }
-  | { type: 'progress'; video_id: number; progress: number; current_frame: number }
+  | { type: 'progress'; video_id: number; progress: number; batch_progress?: number; current_frame: number; fps?: number; elapsed_seconds?: number; eta_seconds?: number }
   | { type: 'cycle'; cycle: number; verdict: Verdict }
   | ({ type: 'status'; batch_id: number; video_run_id: number; timestamp: string } & InspectionStatus)
-  | { type: 'event'; batch_id: number; video_run_id: number; timestamp: string; event: string; [key: string]: any }
+  | { type: 'event'; batch_id: number; video_run_id: number; timestamp: string; event: string; [key: string]: unknown }
   | { type: 'capabilities'; batch_id: number; video_run_id: number; timestamp: string; models: string[] }
   | { type: 'log'; level: 'info' | 'warning' | 'error' | 'debug' | 'perf'; message: string; timestamp?: string }
   | { type: 'finished' }
   | { type: 'error'; message: string }
-  | { type: 'frame'; batch_id: number; video_run_id: number; timestamp: string; base64: string };
+  | { type: 'frame'; batch_id: number; video_run_id: number; timestamp: string; base64: string }
+  | { type: 'batch_state'; status: string; progress: number; current_video?: number; total_videos?: number; current_frame?: number; fps?: number; elapsed_seconds?: number; eta_seconds?: number; latest_frame?: string | null; latest_logs?: unknown[]; statistics?: Record<string, unknown>; current_cycle?: number | null; cycles?: unknown[]; output_path?: string; summary?: string }
+  | { type: 'PONG'; timestamp?: string };
 
 // ─── Live WS accumulated state ────────────────────────────────────────────
 export interface LiveLog {
@@ -133,6 +149,8 @@ export interface LiveCycle {
   cycle: number;
   verdict: Verdict;
 }
+
+export type ConnectionState = 'CONNECTED' | 'CONNECTION_LOST' | 'RECONNECTING' | 'RECONNECTED' | 'SERVER_UNAVAILABLE' | 'COMPLETED' | 'INTERRUPTED' | 'FAILED';
 
 export interface InferenceLiveState {
   batchStatus: BatchStatus | null;
@@ -150,5 +168,12 @@ export interface InferenceLiveState {
   wsConnected: boolean;
   wsReconnecting: boolean;
   reconnectAttempt: number;
+  currentVideoRunId: number | null;
+  connectionState: ConnectionState;
+  latestFrameBase64?: string | null;
+  totalVideos?: number;
+  currentVideo?: number;
+  fps?: number;
+  elapsed_seconds?: number;
+  eta_seconds?: number;
 }
-

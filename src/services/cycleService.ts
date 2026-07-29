@@ -1,8 +1,8 @@
 import type { CycleResponse } from '@/types/inference';
 
-const getApiBase = (): string =>
-  (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) ||
-  'http://localhost:8000';
+import { connectionManager } from './ConnectionManager';
+
+const getApiBase = (): string => connectionManager.getApiBase();
 
 /** GET /cycles/?video_run_id={id} */
 export async function getCyclesByVideoRun(videoRunId: number): Promise<CycleResponse[]> {

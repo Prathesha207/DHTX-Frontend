@@ -1,10 +1,8 @@
 import type { WSMessage } from '@/types/inference';
 
-const getWsBase = (): string => {
-  if (typeof window === 'undefined') return 'ws://localhost:8000';
-  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-  return apiBase.replace(/^http/, 'ws');
-};
+import { connectionManager } from './ConnectionManager';
+
+const getWsBase = (): string => connectionManager.getWsBase();
 
 /**
  * Connects to the WebSocket for a given batch.
@@ -26,6 +24,10 @@ export function connectBatchSocket(
 
   ws.onmessage = (event) => {
     try {
+      if (event.data === 'PONG') {
+        onMessage({ type: 'PONG' } as WSMessage);
+        return;
+      }
       const data = JSON.parse(event.data) as WSMessage;
       onMessage(data);
     } catch (e) {

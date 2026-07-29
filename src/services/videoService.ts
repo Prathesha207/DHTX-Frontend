@@ -1,8 +1,8 @@
 import type { VideoRunResponse } from '@/types/inference';
 
-const getApiBase = (): string =>
-  (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) ||
-  'http://localhost:8000';
+import { connectionManager } from './ConnectionManager';
+
+const getApiBase = (): string => connectionManager.getApiBase();
 
 /** GET /video-runs/{id} */
 export async function getVideoRun(videoRunId: number): Promise<VideoRunResponse> {
@@ -25,9 +25,12 @@ export async function getBatchVideoRuns(batchId: number): Promise<VideoRunRespon
  */
 export function outputVideoUrl(outputVideoPath: string): string {
   const normalized = outputVideoPath.replace(/\\/g, '/');
-  const base = (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) || 'http://localhost:8000';
-  // Strip a leading slash if already present to avoid double-slash
-  return `${base}/${normalized.replace(/^\//, '')}`;
+  // Static files (/outputs/...) are served directly from the backend, not through the proxy.
+  // Use the backend's direct base URL (always http://ip:port regardless of proxy).
+  const settings = connectionManager.getSettings();
+  const protocol = settings.https ? 'https' : 'http';
+  const directBase = `${protocol}://${settings.ip}:${settings.port}`;
+  return `${directBase}/${normalized.replace(/^\//, '')}`;
 }
 
 /**
@@ -54,4 +57,13 @@ export async function openBatchFolder(batchId: number): Promise<void> {
  */
 export function batchSummaryUrl(batchId: number): string {
   return `${getApiBase()}/batches/${batchId}/summary`;
+}
+
+/**
+ * Fetch the batch summary statistics.
+ */
+export async function getBatchSummary(batchId: number) {
+  const res = await fetch(`${getApiBase()}/batches/${batchId}/summary`);
+  if (!res.ok) throw new Error(`Failed to fetch batch summary: ${res.status}`);
+  return res.json();
 }

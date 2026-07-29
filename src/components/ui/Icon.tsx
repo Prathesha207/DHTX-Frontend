@@ -5,7 +5,7 @@ import {
   IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
   IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
   IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
-  IconHelp, IconCopy, IconDownload
+  IconHelp, IconCopy, IconDownload, IconVideo, IconShieldCheck, IconMap, IconCloud, IconInfoCircle, IconFolder, IconCircleCheck
 } from '@tabler/icons-react';
 
 interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, 'stroke'> {
@@ -16,13 +16,13 @@ interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, 'stroke'> {
 }
 
 // Manually mapping icons used in the template to avoid `import * as Icons` which freezes Turbopack
-const IconRegistry: Record<string, React.ComponentType<any>> = {
+const IconRegistry: Record<string, React.ElementType> = {
   IconHome, IconPackage, IconCheckbox, IconStar, IconLayout2, IconPuzzle, IconGift, IconLifebuoy, IconHeart,
   IconAlertTriangle, IconArrowLeft, IconBell, IconBrandFacebook, IconBrandTwitter, IconCalendar, IconCheck,
   IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
   IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
   IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
-  IconHelp, IconCopy, IconDownload
+  IconHelp, IconCopy, IconDownload, IconVideo, IconShieldCheck, IconMap, IconCloud, IconInfoCircle, IconFolder, IconCircleCheck
 };
 
 export const Icon: React.FC<IconProps> = ({ name, className = 'icon', size, stroke = 2, ...props }) => {

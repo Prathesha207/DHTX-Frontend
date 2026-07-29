@@ -13,6 +13,8 @@ export interface UploadFile {
 export interface UploadResponse {
   /** Numeric batch ID — the backend returns an int, not a string */
   batch_id: number;
+  /** Name of the batch derived from output folder */
+  batch_name?: string;
   /** Set for single-video uploads */
   video_run_id?: number;
   /** Set for folder uploads */

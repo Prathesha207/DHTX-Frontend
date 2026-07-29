@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import CircularProgress from './CircularProgress';
-import { formatFileSize } from '../../utils/fileValidation';
+import CircularProgress from '@/components/ui/CircularProgress';
+import { formatFileSize } from '@/utils/fileValidation';
 
 interface UploadingStateProps {
   progress: number;

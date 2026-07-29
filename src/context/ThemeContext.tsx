@@ -63,7 +63,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [theme, setThemeState] = useState<ThemeMode>(() => getInitialValue('theme', 'dark') as ThemeMode);
   const [layout, setLayoutState] = useState<LayoutOrientation>(() => getInitialValue('layout', 'horizontal') as LayoutOrientation);
   const [themePrimary, setThemePrimaryState] = useState<AccentColor>(() => getInitialValue('theme-primary', 'blue') as AccentColor);
-  const [themeRadius, setThemeRadiusState] = useState<string>(() => getInitialValue('theme-radius', '4'));
+  const [themeRadius, setThemeRadiusState] = useState<string>(() => getInitialValue('theme-radius', '6'));
   const [themeBorderStyle, setThemeBorderStyleState] = useState<string>(() => getInitialValue('theme-border-style', 'solid'));
   const [themeShadowStyle, setThemeShadowStyleState] = useState<string>(() => getInitialValue('theme-shadow-style', 'regular'));
   const [themeFontFamily, setThemeFontFamilyState] = useState<string>(() => getInitialValue('theme-font-family', 'inter'));
@@ -268,7 +268,7 @@ export const themeInitScript = `
       
       const theme = getVal('theme', 'dark');
       const primary = getVal('theme-primary', 'blue');
-      const radius = getVal('theme-radius', '4');
+      const radius = getVal('theme-radius', '6');
       const borderStyle = getVal('theme-border-style', 'solid');
       const shadowStyle = getVal('theme-shadow-style', 'regular');
       const fontFamily = getVal('theme-font-family', 'inter');

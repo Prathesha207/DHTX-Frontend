@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider, themeInitScript } from "@/context/ThemeContext";
+import { FloatingAlerts } from "@/components/ui/FloatingAlerts";
 
 export const metadata: Metadata = {
-  title: "Tabler - Premium and Open Source dashboard template",
-  description: "Premium and Open Source dashboard template with responsive and high quality UI.",
+  title: "DHTX - Vision AI Application",
+
 };
 
 export default function RootLayout({
@@ -15,10 +16,11 @@ export default function RootLayout({
   return (
     <html lang="en" data-bs-theme="dark" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} suppressHydrationWarning />
       </head>
       <body>
         <ThemeProvider>
+          <FloatingAlerts />
           {children}
         </ThemeProvider>
       </body>

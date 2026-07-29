@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface InferenceConfig {
@@ -16,9 +16,9 @@ interface InferenceSettingsModalProps {
   onClose: () => void;
 }
 
-const getApiBase = (): string =>
-  (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_API_URL) ||
-  'http://localhost:8000';
+import { connectionManager } from '../../services/ConnectionManager';
+
+const getApiBase = (): string => connectionManager.getApiBase();
 
 export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ isOpen, onClose }) => {
   const [config, setConfig] = useState<InferenceConfig | null>(null);
@@ -28,13 +28,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      fetchSettings();
-    }
-  }, [isOpen]);
-
-  const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -43,12 +37,22 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
       const data = await res.json();
       setConfig(data);
       setOriginalConfig(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to load settings');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setError(errMsg || 'Failed to load settings');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      const timer = setTimeout(() => {
+        fetchSettings();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, fetchSettings]);
 
   const handleRestoreDefaults = async () => {
     setSaving(true);
@@ -61,8 +65,9 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
       const data = await res.json();
       setConfig(data);
       setOriginalConfig(data);
-    } catch (err: any) {
-      setError(err.message || 'Failed to restore defaults');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setError(errMsg || 'Failed to restore defaults');
     } finally {
       setSaving(false);
     }
@@ -130,8 +135,9 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
       // Refresh to ensure we have the exact backend state
       await fetchSettings();
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save settings');
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      setError(errMsg || 'Failed to save settings');
     } finally {
       setSaving(false);
     }
@@ -159,15 +165,15 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
             style={{ zIndex: 1055 }}
           >
             <div className="modal-dialog modal-dialog-centered modal-lg">
-              <div className="modal-content shadow-lg border-0" style={{ backgroundColor: '#1e2124', color: '#e4e5e7' }}>
-                <div className="modal-header border-bottom border-dark">
+              <div className="modal-content shadow-lg border-0">
+                <div className="modal-header">
                   <h5 className="modal-title fw-bold">Inference Settings</h5>
-                  <button type="button" className="btn-close btn-close-white" onClick={onClose} disabled={saving}></button>
+                  <button type="button" className="btn-close" onClick={onClose} disabled={saving}></button>
                 </div>
                 
                 <div className="modal-body position-relative p-4">
                   {loading && (
-                    <div className="position-absolute top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center" style={{ backgroundColor: 'rgba(30,33,36,0.8)', zIndex: 10 }}>
+                    <div className="position-absolute top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center bg-body bg-opacity-75" style={{ zIndex: 10 }}>
                       <div className="spinner-border text-primary" role="status">
                         <span className="visually-hidden">Loading...</span>
                       </div>
@@ -185,8 +191,8 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                     <div className="row g-4">
                       {/* MODEL 1 */}
                       <div className="col-12 col-md-6">
-                        <div className="card h-100 bg-transparent border border-secondary rounded-3">
-                          <div className="card-header bg-dark border-bottom border-secondary py-3">
+                        <div className="card h-100 rounded-3">
+                          <div className="card-header py-3">
                             <h6 className="m-0 text-uppercase tracking-wide fw-bold text-primary">Model 1 — Socket Detection</h6>
                           </div>
                           <div className="card-body">
@@ -194,7 +200,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Frame Count</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.model1_frame_count}
                                 onChange={(e) => handleChange('model1_frame_count', e.target.value)}
                                 disabled={saving}
@@ -204,7 +210,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Pass Frame Count</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.model1_pass_frames}
                                 onChange={(e) => handleChange('model1_pass_frames', e.target.value)}
                                 disabled={saving}
@@ -218,7 +224,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Socket Absent Frames</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.socket_absent_frames}
                                 onChange={(e) => handleChange('socket_absent_frames', e.target.value)}
                                 disabled={saving}
@@ -228,7 +234,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Loss Abort Frames</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.socket_loss_abort_frames}
                                 onChange={(e) => handleChange('socket_loss_abort_frames', e.target.value)}
                                 disabled={saving}
@@ -240,8 +246,8 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
 
                       {/* MODEL 2 */}
                       <div className="col-12 col-md-6">
-                        <div className="card h-100 bg-transparent border border-secondary rounded-3">
-                          <div className="card-header bg-dark border-bottom border-secondary py-3">
+                        <div className="card h-100 rounded-3">
+                          <div className="card-header py-3">
                             <h6 className="m-0 text-uppercase tracking-wide fw-bold text-info">Model 2 — Tube Detection</h6>
                           </div>
                           <div className="card-body">
@@ -249,7 +255,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Frame Count</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.model2_frame_count}
                                 onChange={(e) => handleChange('model2_frame_count', e.target.value)}
                                 disabled={saving}
@@ -259,7 +265,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Pass Frame Count</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.model2_pass_frames}
                                 onChange={(e) => handleChange('model2_pass_frames', e.target.value)}
                                 disabled={saving}
@@ -269,7 +275,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                               <label className="form-label text-secondary small text-uppercase">Start Skip Frame</label>
                               <input 
                                 type="number" 
-                                className="form-control bg-dark text-light border-secondary"
+                                className="form-control"
                                 value={config.model2_start_skip_frame}
                                 onChange={(e) => handleChange('model2_start_skip_frame', e.target.value)}
                                 disabled={saving}
@@ -282,7 +288,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                   )}
                 </div>
                 
-                <div className="modal-footer border-top border-dark bg-dark">
+                <div className="modal-footer bg-body-tertiary">
                   <button type="button" className="btn btn-outline-secondary me-auto" onClick={handleRestoreDefaults} disabled={saving || loading}>
                     Restore Defaults
                   </button>

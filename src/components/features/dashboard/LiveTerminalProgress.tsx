@@ -22,10 +22,15 @@ export const LiveTerminalProgress: React.FC<LiveTerminalProgressProps> = ({ live
 
   const totalFrames = video?.total_frames || 0;
   const currentFrame = live.status?.frame_stats?.frames_read ?? live.currentFrame ?? 0;
-  const fps = live.status?.perf?.fps ?? 0;
+  const fps = live.fps ?? live.status?.perf?.fps ?? 0;
   
+  const displayElapsed = live.elapsed_seconds !== undefined && live.elapsed_seconds > 0 ? live.elapsed_seconds : elapsedSeconds;
+
+  const etaVal = live.eta_seconds ?? live.status?.perf?.eta_s;
   let etaSecs = 0;
-  if (fps > 0 && totalFrames > currentFrame) {
+  if (etaVal !== undefined && etaVal >= 0) {
+    etaSecs = Math.floor(etaVal);
+  } else if (fps > 0 && totalFrames > currentFrame) {
     etaSecs = Math.floor((totalFrames - currentFrame) / fps);
   }
 
@@ -43,8 +48,8 @@ export const LiveTerminalProgress: React.FC<LiveTerminalProgressProps> = ({ live
 
   return (
     <div className="log-entry mt-2 pt-2 border-top border-dark" style={{ borderTopStyle: 'dashed' }}>
-      <span className="log-msg text-info font-monospace" style={{ whiteSpace: 'nowrap' }}>
-        Batch {batchId || '---'} | Video {videoIndex}/{Math.max(batchVideos.length, 1)} | Current: {video?.input_filename || '---'} | Frame: {currentFrame}/{totalFrames} ({pct}%) | FPS: {fps.toFixed(1)} | Cycle: {live.status?.cycle_stats?.cycle ?? 0} | Elapsed: {formatTime(elapsedSeconds)} | ETA: {formatTime(etaSecs)} | Status: {statusStr}
+      <span className="log-msg text-info " style={{ whiteSpace: 'nowrap' }}>
+        Batch {batchId || '---'} | Video {videoIndex}/{Math.max(batchVideos.length, 1)} | Current: {video?.input_filename || '---'} | Frame: {currentFrame}/{totalFrames} ({pct}%) | FPS: {fps.toFixed(1)} | Cycle: {live.status?.cycle_stats?.cycle ?? 0} | Elapsed: {formatTime(displayElapsed)} | ETA: {formatTime(etaSecs)} | Status: {statusStr}
       </span>
     </div>
   );

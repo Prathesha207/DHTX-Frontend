@@ -18,6 +18,11 @@
  */
 html {
   scrollbar-gutter: auto;
+  overflow-x: hidden; /* prevent phantom horizontal scrollbar */
+}
+
+body {
+  overflow-x: hidden;
 }
 
 /**
@@ -51,6 +56,11 @@ body {
   background-color: var(--tblr-bg-surface) !important;
   border-color: var(--tblr-border-color) !important;
   color: var(--tblr-body-color) !important;
+  border-radius: var(--tblr-border-radius);
+}
+
+.btn {
+  border-radius: var(--tblr-border-radius);
 }
 
 .table,

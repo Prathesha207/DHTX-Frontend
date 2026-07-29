@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import LayoutShell from '@/components/layout/LayoutShell';
-import UploadModeSelector from '@/components/upload/UploadModeSelector';
+
 import Icon from '@/components/ui/Icon';
 
 // Hooks
@@ -10,31 +10,30 @@ import { useUpload } from '@/hooks/useUpload';
 import { useLiveInference } from '@/hooks/useWebSocket';
 
 // Upload flow components
-import EmptyState from '@/components/upload/EmptyState';
-import UploadingState from '@/components/upload/UploadingState';
-import PreparingState from '@/components/upload/PreparingState';
-import LiveInferenceState from '@/components/upload/LiveInferenceState';
-import CompletedState from '@/components/upload/CompletedState';
-import BatchProgressHeader from '@/components/upload/BatchProgressHeader';
-import BatchResultsList from '@/components/upload/BatchResultsList';
-import LiveProgressPanel from '@/components/upload/LiveProgressPanel';
-import LiveTerminalLogViewer from '@/components/upload/LiveTerminalLogViewer';
+import EmptyState from '@/components/domain/inference/EmptyState';
+import UploadingState from '@/components/domain/inference/UploadingState';
+import PreparingState from '@/components/domain/inference/PreparingState';
+import LiveInferenceState from '@/components/features/dashboard/LiveInferenceState';
+import CompletedState from '@/components/domain/inference/CompletedState';
+import BatchProgressHeader from '@/components/features/dashboard/BatchProgressHeader';
+import BatchResultsList from '@/components/features/dashboard/BatchResultsList';
+import LiveProgressPanel from '@/components/features/dashboard/LiveProgressPanel';
+import LiveTerminalLogViewer from '@/components/features/dashboard/LiveTerminalLogViewer';
 
 // Services
-import { getVideoRun, getBatchVideoRuns, outputVideoUrl, batchSummaryUrl } from '@/services/videoService';
-import { getCyclesByVideoRun } from '@/services/cycleService';
-import { CycleResponse, VideoRunResponse, LiveLog } from '@/types/inference';
+import { getBatchVideoRuns } from '@/services/videoService';
+import { VideoRunResponse } from '@/types/inference';
 
 export default function DashboardPage() {
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
-        setMounted(true);
+        const timer = setTimeout(() => setMounted(true), 0);
+        return () => clearTimeout(timer);
     }, []);
 
     const {
         mode,
-        setUploadMode,
         files,
         addFilesAndAutoStart,
         inferenceStatus,
@@ -47,6 +46,7 @@ export default function DashboardPage() {
         error,
         batchId,
         videoRunId,
+        isBackendOffline,
         reset: resetUpload,
     } = useUpload();
 
@@ -57,21 +57,43 @@ export default function DashboardPage() {
     const startTimeRef = useRef<number | null>(null);
 
     useEffect(() => {
+        let isMounted = true;
         const active = ['uploading', 'starting', 'preparing', 'running'].includes(inferenceStatus);
+        
         if (active && startTimeRef.current === null) {
-            startTimeRef.current = Date.now();
+            if (batchId && inferenceStatus === 'running') {
+                import('@/services/batchService').then(({ getBatch }) => {
+                    getBatch(batchId).then(batch => {
+                        if (isMounted && batch.started_at) {
+                            startTimeRef.current = new Date(batch.started_at).getTime();
+                        } else if (isMounted && !startTimeRef.current) {
+                            startTimeRef.current = Date.now();
+                        }
+                    }).catch(() => {
+                        if (isMounted && !startTimeRef.current) startTimeRef.current = Date.now();
+                    });
+                });
+            } else {
+                startTimeRef.current = Date.now();
+            }
         }
+        
         if (!active) {
             startTimeRef.current = null;
             return;
         }
+        
         const id = setInterval(() => {
             if (startTimeRef.current) {
                 setElapsedSecs(Math.floor((Date.now() - startTimeRef.current) / 1000));
             }
         }, 1000);
-        return () => clearInterval(id);
-    }, [inferenceStatus]);
+        
+        return () => {
+            isMounted = false;
+            clearInterval(id);
+        };
+    }, [inferenceStatus, batchId]);
 
     // ── Bridge WS → state machine ──────────────────────────────────────
     useEffect(() => {
@@ -81,9 +103,18 @@ export default function DashboardPage() {
             }
         }
         if (live.finished && (inferenceStatus === 'preparing' || inferenceStatus === 'running')) {
-            setInferenceStatus(live.batchStatus === 'failed' ? 'failed' : 'completed');
+            if (live.batchStatus === 'interrupted' || live.batchStatus === 'cancelled' || live.connectionState === 'INTERRUPTED') {
+                setInferenceStatus('interrupted');
+            } else if (live.batchStatus === 'failed' && !live.hasStatus && live.progress === 0) {
+                // Truly failed before inference produced any data — show the error screen
+                setInferenceStatus('failed');
+            } else {
+                // 'completed' OR 'failed-but-with-results': show CompletedState so the
+                // user can see cycle counts, verdict, and download the report.
+                setInferenceStatus('completed');
+            }
         }
-    }, [live.batchStatus, live.hasStatus, live.progress, live.logs.length, live.finished, inferenceStatus, setInferenceStatus]);
+    }, [live.batchStatus, live.hasStatus, live.progress, live.logs.length, live.finished, live.connectionState, inferenceStatus, setInferenceStatus]);
 
     // ── Folder-mode: poll per-video status ─────────────────────────────
     const [batchVideos, setBatchVideos] = useState<VideoRunResponse[]>([]);
@@ -100,41 +131,16 @@ export default function DashboardPage() {
         return () => { cancelled = true; clearInterval(id); };
     }, [batchId, mode, inferenceStatus]);
 
-    // ── Single-video: fetch REST data on completion ────────────────────
-    const [singleVideo, setSingleVideo] = useState<VideoRunResponse | null>(null);
-    const [finalCycles, setFinalCycles] = useState<CycleResponse[]>([]);
-    useEffect(() => {
-        if (inferenceStatus !== 'completed' || mode !== 'video' || !videoRunId) return;
-        getVideoRun(videoRunId).then(setSingleVideo).catch(() => { });
-        getCyclesByVideoRun(videoRunId).then(setFinalCycles).catch(() => { });
-    }, [inferenceStatus, mode, videoRunId]);
-
     if (!mounted) return null;
 
     const handleReset = () => {
         resetUpload();
-        setSingleVideo(null);
-        setFinalCycles([]);
         setBatchVideos([]);
         setElapsedSecs(0);
         startTimeRef.current = null;
     };
 
     const currentFileName = totalVideos === 1 ? (files[0]?.name ?? '') : `${totalVideos} files`;
-    const lastLogMsg = live.logs.length > 0 ? live.logs[live.logs.length - 1].message : undefined;
-
-    // Colour-code log levels
-    const logLevelStyle = (level: string): string => {
-        if (level === 'error') return 'text-danger';
-        if (level === 'warning') return 'text-warning';
-        return 'text-secondary';
-    };
-
-    const logLevelIcon = (level: string): string => {
-        if (level === 'error') return 'alert-circle';
-        if (level === 'warning') return 'alert-triangle';
-        return 'info-circle';
-    };
 
     let activeVideoToPass: VideoRunResponse | null = null;
     if (mode === 'folder' && batchVideos.length > 0) {
@@ -150,7 +156,7 @@ export default function DashboardPage() {
         }
         activeVideoToPass = batchVideos[activeIndex] || null;
     } else if (mode === 'video') {
-        activeVideoToPass = singleVideo;
+        activeVideoToPass = batchVideos[0] || null;
     }
 
     return (
@@ -226,12 +232,7 @@ export default function DashboardPage() {
                     <div className="col-dash-main">
                         <div className="card h-100 d-flex flex-column border-dashed" style={{ minHeight: 0, overflow: 'hidden' }}>
 
-                            {/* Upload Mode Selector – only when idle */}
-                            {inferenceStatus === 'idle' && (
-                                <div className="border-bottom p-3">
-                                    <UploadModeSelector mode={mode} onChange={setUploadMode} disabled={false} />
-                                </div>
-                            )}
+                            {/* Upload Mode Selector has been removed per user request */}
 
                             {/* Error banner */}
                             {error && (
@@ -257,7 +258,7 @@ export default function DashboardPage() {
                             <div className="d-flex flex-column p-0 flex-grow-1" style={{ minHeight: 0 }}>
 
                                 {inferenceStatus === 'idle' && (
-                                    <EmptyState onFilesSelected={addFilesAndAutoStart} disabled={false} />
+                                    <EmptyState onFilesSelected={addFilesAndAutoStart} disabled={isBackendOffline || live.connectionState === 'SERVER_UNAVAILABLE'} />
                                 )}
 
                                 {(inferenceStatus === 'uploading' || inferenceStatus === 'starting') && (
@@ -283,6 +284,9 @@ export default function DashboardPage() {
                                         progress={live.progress}
                                         events={live.events}
                                         capabilities={live.capabilities}
+                                        connectionState={live.connectionState}
+                                        reconnectAttempt={live.reconnectAttempt}
+                                        latestFrameBase64={live.latestFrameBase64}
                                     />
                                 )}
 
@@ -311,7 +315,7 @@ export default function DashboardPage() {
 
                                     return (
                                         <div className="d-flex flex-column h-100" style={{ flex: 1, minHeight: 0 }}>
-                                            <BatchProgressHeader videos={dynamicVideos as any} currentVideo={activeVideo || null} currentProgress={activeProgress} />
+                                            <BatchProgressHeader videos={dynamicVideos} currentVideo={activeVideo || null} currentProgress={activeProgress} />
                                             <LiveInferenceState
                                                 videoRunId={activeVideo?.id}
                                                 status={activeStatus}
@@ -320,6 +324,9 @@ export default function DashboardPage() {
                                                 progress={activeProgress}
                                                 events={live.events}
                                                 capabilities={live.capabilities}
+                                                connectionState={live.connectionState}
+                                                reconnectAttempt={live.reconnectAttempt}
+                                                latestFrameBase64={live.latestFrameBase64}
                                             />
                                         </div>
                                     );
@@ -327,19 +334,16 @@ export default function DashboardPage() {
 
                                 {inferenceStatus === 'completed' && mode === 'video' && (
                                     <CompletedState
-                                        cycles={finalCycles}
-                                        outputVideoUrl={singleVideo?.output_video_path ? outputVideoUrl(singleVideo.output_video_path) : null}
-                                        elapsedSeconds={elapsedSecs}
+                                        live={live}
                                         videoRunId={videoRunId}
-                                        reportAvailable={!!singleVideo?.excel_report_path}
                                         onReset={handleReset}
+                                        batchFailed={live.batchStatus === 'failed'}
                                     />
                                 )}
 
                                 {inferenceStatus === 'completed' && mode === 'folder' && (
                                     <BatchResultsList
                                         videos={batchVideos}
-                                        elapsedSeconds={elapsedSecs}
                                         onReset={handleReset}
                                     />
                                 )}
@@ -352,6 +356,21 @@ export default function DashboardPage() {
                                         </p>
                                         <button type="button" className="btn btn-primary rounded-3 mt-3" onClick={handleReset}>
                                             Try Again
+                                        </button>
+                                    </div>
+                                )}
+
+                                {inferenceStatus === 'interrupted' && (
+                                    <div className="d-flex flex-column align-items-center justify-content-center py-5 text-center" style={{ flex: 1 }}>
+                                        <div className="rounded-circle bg-danger-lt p-3 text-danger d-flex align-items-center justify-content-center mb-3" style={{ width: 64, height: 64 }}>
+                                            <Icon name="alert-triangle" size={32} />
+                                        </div>
+                                        <h3 className="text-danger fw-bold mb-2">Server Restarted</h3>
+                                        <p className="text-secondary mb-4" style={{ maxWidth: '420px' }}>
+                                            Inference was interrupted due to a server restart or disconnection. Please restart the batch.
+                                        </p>
+                                        <button type="button" className="btn btn-outline-danger px-4 rounded-3" onClick={handleReset}>
+                                            Start New Batch
                                         </button>
                                     </div>
                                 )}
@@ -376,7 +395,7 @@ export default function DashboardPage() {
                             )}
 
                             {/* Live Logs panel */}
-                            <LiveTerminalLogViewer 
+                            <LiveTerminalLogViewer
                                 live={live}
                                 batchId={batchId}
                                 activeVideo={activeVideoToPass}

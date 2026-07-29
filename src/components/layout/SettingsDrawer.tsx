@@ -41,7 +41,7 @@ export const SettingsDrawer: React.FC = () => {
     setTheme('dark');
     setLayout('horizontal');
     setThemePrimary('blue');
-    setThemeRadius('4');
+    setThemeRadius('6');
     setThemeBorderStyle('solid');
     setThemeShadowStyle('regular');
     setThemeFontFamily('inter');
@@ -61,6 +61,11 @@ export const SettingsDrawer: React.FC = () => {
         style={{
           visibility: isSettingsOpen ? 'visible' : 'hidden',
           display: isSettingsOpen ? 'flex' : 'none',
+          zIndex: 1055,
+          position: 'fixed',
+          top: 0,
+          bottom: 0,
+          left: 0,
         }}
         role="dialog"
         aria-modal="true"
@@ -131,9 +136,9 @@ export const SettingsDrawer: React.FC = () => {
                   { value: '0', label: '0px' },
                   { value: '2', label: '2px' },
                   { value: '4', label: '4px' },
+                  { value: '6', label: '6px' },
                   { value: '8', label: '8px' },
-                  { value: '12', label: '12px' },
-                  { value: '16', label: '16px' }
+                  { value: '12', label: '12px' }
                 ].map((rad) => (
                   <label key={rad.value} className="form-check">
                     <input

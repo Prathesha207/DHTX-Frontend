@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 
 import { InferenceLiveState, VideoRunResponse, LiveLog } from '@/types/inference';
 import LiveTerminalProgress from './LiveTerminalProgress';
-import Icon from '../ui/Icon';
+import Icon from '../../ui/Icon';
 
 interface LiveTerminalLogViewerProps {
   live: InferenceLiveState;
@@ -87,7 +87,7 @@ export const LiveTerminalLogViewer: React.FC<LiveTerminalLogViewerProps> = ({
     <div className="card d-flex flex-column" style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
       <div className="card-header d-flex align-items-center justify-content-between py-2 border-bottom border-dark bg-dark">
         <div className="d-flex align-items-center gap-3">
-          <h3 className="card-title mb-0 font-monospace text-uppercase tracking-wide" style={{ fontSize: '0.8rem', letterSpacing: '0.05rem' }}>
+          <h3 className="card-title mb-0  text-uppercase tracking-wide" style={{ fontSize: '0.8rem', letterSpacing: '0.05rem' }}>
             Terminal
           </h3>
           {live.wsConnected && (
@@ -117,8 +117,8 @@ export const LiveTerminalLogViewer: React.FC<LiveTerminalLogViewerProps> = ({
       </div>
 
       <div
-        className="card-body p-2 sidebar-scrollable font-monospace"
-        style={{ flex: 1, minHeight: 0, overflowY: 'auto', backgroundColor: '#0d1117', color: '#c9d1d9', fontSize: '0.8rem' }}
+        className="card-body p-2 sidebar-scrollable "
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', backgroundColor: '#0d1117', color: '#c9d1d9', fontSize: '0.8rem' }}
         ref={containerRef}
         onScroll={handleScroll}
       >
@@ -133,11 +133,11 @@ export const LiveTerminalLogViewer: React.FC<LiveTerminalLogViewerProps> = ({
         ) : (
           <>
             {live.logs.map((log: LiveLog) => (
-              <div key={log.id} className="d-flex gap-2 mb-1 lh-sm" style={{ wordBreak: 'break-all' }}>
-                <span className="text-secondary opacity-50 shrink-0">
+              <div key={log.id} className="d-flex gap-2 mb-1 lh-sm" style={{ wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>
+                <span className="text-secondary opacity-50 flex-shrink-0">
                   [{formatTime(log.timestamp)}]
                 </span>
-                <span className={`flex-grow-1 ${getLogStyle(log.level)}`}>
+                <span className={`flex-grow-1 ${getLogStyle(log.level)}`} style={{ minWidth: 0 }}>
                   {log.message}
                 </span>
               </div>
