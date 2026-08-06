@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import Icon from '../../ui/Icon';
 
 // Real upload + inference pipeline — same hooks used by Dashboard
 import { useUpload } from '@/hooks/useUpload';
 import { useLiveInference } from '@/hooks/useWebSocket';
+import { connectionManager } from '@/services/ConnectionManager';
 
 // Clean canvas renderer (no overlays)
 import InferenceCanvas from './InferenceCanvas';
@@ -61,21 +62,47 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
     videoRunId,
     videoRunIds,
     isBackendOffline,
+    isHydrating,
     reset: resetUpload,
-  } = useUpload({ streamHud: false });
+  } = useUpload({ streamHud: true });
 
   // ── Real WebSocket inference stream (same as Dashboard) ───────────────────
   const live = useLiveInference(batchId);
 
+  const [showRoi, setShowRoi] = useState(false);
+
+  const handleStopInference = async () => {
+    if (batchId) {
+      try {
+        const apiBase = connectionManager.getApiBase();
+        await fetch(`${apiBase}/batches/${batchId}/cancel`, { method: 'POST' });
+        // Immediately transition to interrupted state so UI is clean
+        setInferenceStatus('interrupted');
+      } catch (err) {
+        console.error('Failed to cancel batch:', err);
+      }
+    }
+  };
+
+  const handleToggleRoi = () => {
+    const nextState = !showRoi;
+    setShowRoi(nextState);
+    if (live.sendToggleRoi) {
+      live.sendToggleRoi(nextState);
+    }
+  };
+
   // ── Bridge WS → state machine (identical to Dashboard) ───────────────────
   useEffect(() => {
     if (inferenceStatus === 'preparing') {
-      if (live.batchStatus === 'running' || live.hasStatus || live.progress > 0 || live.logs.length > 0) {
+      if (live.batchStatus === 'running' || live.hasStatus || (live.videoProgress ?? 0) > 0 || live.logs.length > 0) {
         setInferenceStatus('running');
       }
     }
-    if (live.finished && (inferenceStatus === 'preparing' || inferenceStatus === 'running')) {
-      if (live.batchStatus === 'interrupted' || live.batchStatus === 'cancelled' || live.connectionState === 'INTERRUPTED') {
+    if (live.batchStatus === 'stopping') {
+      setInferenceStatus('stopping');
+    } else if (live.finished && (inferenceStatus === 'preparing' || inferenceStatus === 'running' || inferenceStatus === 'stopping')) {
+      if (live.batchStatus === 'interrupted' || live.batchStatus === 'cancelled' || live.batchStatus === 'stopped' || live.connectionState === 'INTERRUPTED') {
         setInferenceStatus('interrupted');
       } else if (live.batchStatus === 'failed') {
         setInferenceStatus('failed');
@@ -85,7 +112,7 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
         setInferenceStatus('completed');
       }
     }
-  }, [live.batchStatus, live.hasStatus, live.progress, live.logs.length, live.finished, live.connectionState, inferenceStatus, setInferenceStatus]);
+  }, [live.batchStatus, live.hasStatus, live.videoProgress, live.logs.length, live.finished, live.connectionState, inferenceStatus, setInferenceStatus]);
 
   // Sync state to parent
   useEffect(() => {
@@ -109,7 +136,9 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
           filters: [{ name: 'Videos', extensions: ['mp4', 'avi', 'mov', 'mkv', 'wmv', 'mpeg', 'mpg', 'm4v', 'webm', 'flv', '3gp', 'ts'] }],
         });
         if (paths && paths.length > 0) {
-          await addLocalPathAndAutoStart(paths[0], 'video');
+          const videoPath = paths[0];
+          const videoName = videoPath.split(/[/\\]/).pop() || 'Video';
+          await addLocalPathAndAutoStart(videoPath, 'video', videoName);
         }
       } catch (e) {
         console.error('Electron file select error', e);
@@ -124,7 +153,9 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
       try {
         const paths: string[] = await (window as any).electron.selectFolder({});
         if (paths && paths.length > 0) {
-          await addLocalPathAndAutoStart(paths[0], 'folder');
+          const folderPath = paths[0];
+          const folderName = folderPath.split(/[/\\]/).pop() || 'Folder';
+          await addLocalPathAndAutoStart(folderPath, 'folder', folderName);
         }
       } catch (e) {
         console.error('Electron folder select error', e);
@@ -227,8 +258,15 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
         }
       `}</style>
 
+      {/* ── HYDRATING / LOADING ─────────────────────────────────────────── */}
+      {isHydrating && (
+        <div className="d-flex flex-column align-items-center justify-content-center w-100 flex-fill p-4" style={{ backgroundColor: 'var(--tblr-bg-surface-secondary)' }}>
+            <div className="spinner-border text-primary" role="status" style={{ width: '2rem', height: '2rem' }} />
+        </div>
+      )}
+
       {/* ── IDLE ─────────────────────────────────────────────────────────── */}
-      {inferenceStatus === 'idle' && (
+      {!isHydrating && inferenceStatus === 'idle' && (
         <div
           className="d-flex flex-column align-items-center justify-content-center rounded-3 w-100 flex-fill text-center uc-inner-box"
           style={{
@@ -262,7 +300,7 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
             </p>
           </div>
 
-          {(isBackendOffline || live.connectionState === 'SERVER_UNAVAILABLE') && (
+          {isBackendOffline && (
             <div className="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 mb-1" style={{ maxWidth: '480px', borderRadius: '0.5rem' }}>
               <Icon name="server-off" size={18} className="text-danger flex-shrink-0" />
               <span className="small text-danger fw-semibold">Unable to connect to the backend server. Please ensure the backend is running.</span>
@@ -274,7 +312,7 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
               <button
                 onClick={handleFileClick}
                 type="button"
-                disabled={isBackendOffline || live.connectionState === 'SERVER_UNAVAILABLE'}
+                disabled={isBackendOffline}
                 className="btn btn-primary w-100 px-2 px-sm-3 d-flex align-items-center justify-content-center gap-1 gap-sm-2 rounded-3 shadow-sm h-100 uc-btn"
               >
                 <Icon name="video" className="icon m-0" />
@@ -285,7 +323,7 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
               <button
                 onClick={handleFolderClick}
                 type="button"
-                disabled={isBackendOffline || live.connectionState === 'SERVER_UNAVAILABLE'}
+                disabled={isBackendOffline}
                 className="btn btn-white w-100 px-2 px-sm-3 d-flex align-items-center justify-content-center gap-1 gap-sm-2 rounded-3 h-100 uc-btn"
               >
                 <Icon name="folder" className="icon m-0 text-primary" />
@@ -428,14 +466,47 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
         </motion.div>
       )}
 
-      {/* ── RUNNING — clean inference canvas, no overlays ────────────────── */}
+      {/* ── RUNNING ─────────────────────────────────────────────────────── */}
       {inferenceStatus === 'running' && (
-        <InferenceCanvas
-          videoRunId={live.currentVideoRunId ?? videoRunId}
-          anomalyStatus={live.status?.decision?.vote}
-          onReset={handleReset}
-          live={live}
-        />
+        <div className="d-flex flex-column w-100 h-100 bg-surface rounded-3 overflow-hidden" style={{ border: '1px solid var(--tblr-border-color)' }}>
+          <div className="card-header d-flex justify-content-between align-items-center py-2 px-3 border-bottom">
+            <h3 className="card-title text-truncate mb-0" style={{ maxWidth: '50%', fontSize: '0.95rem' }}>
+              <Icon name="video" className="me-2 text-primary" size={18} />
+              {currentFileName}
+            </h3>
+            
+            <div className="d-flex gap-2">
+              <button
+                type="button"
+                className={`btn btn-sm ${showRoi ? 'btn-primary' : 'btn-outline-secondary'}`}
+                style={{ fontWeight: 600 }}
+                onClick={handleToggleRoi}
+              >
+                <Icon name="focus-centered" size={16} className="me-1" />
+                {showRoi ? 'Hide ROI' : 'Show ROI'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger btn-sm"
+                style={{ fontWeight: 600 }}
+                onClick={handleStopInference}
+              >
+                <Icon name="player-stop" size={16} className="me-1" />
+                Stop Inference
+              </button>
+            </div>
+          </div>
+          
+          <div className="card-body p-0 flex-fill position-relative bg-black">
+            <InferenceCanvas
+              videoRunId={live.currentVideoRunId ?? videoRunId}
+              anomalyStatus={live.status?.decision?.vote}
+              onReset={handleReset}
+              live={live}
+              showRoi={showRoi}
+            />
+          </div>
+        </div>
       )}
 
       {/* ── COMPLETED ───────────────────────────────────────────────────── */}
@@ -494,13 +565,13 @@ export const InferenceUploadCard: React.FC<InferenceUploadCardProps> = ({ onStat
             borderRadius: '0.5rem',
           }}
         >
-          <span className="avatar avatar-xl bg-danger-lt text-danger rounded-circle">
-            <Icon name="alert-triangle" size={36} />
+          <span className="avatar avatar-xl bg-yellow-lt text-yellow rounded-circle">
+            <Icon name="player-stop" size={36} />
           </span>
           <div>
-            <h4 className="fw-bold mb-1 text-danger">Server Restarted</h4>
+            <h4 className="fw-bold mb-1">Inference Stopped</h4>
             <p className="text-secondary mb-0" style={{ maxWidth: '360px' }}>
-              Inference was interrupted due to a server restart or disconnection. Please restart the batch.
+              Inference was stopped. All completed cycles and results have been saved.
             </p>
           </div>
           <button

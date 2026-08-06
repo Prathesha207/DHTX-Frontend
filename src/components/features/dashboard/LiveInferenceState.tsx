@@ -39,7 +39,40 @@ const TimelinePanel: React.FC<{ events: LiveEvent[], currentState?: string }> = 
   ];
 
   return (
-    <div className="d-flex w-100 gap-1 bg-black p-2 rounded border border-secondary mb-3">
+    <>
+      <style>{`
+        [data-bs-theme=dark] .badge.bg-green-lt, .badge.bg-green-lt {
+          background-color: color-mix(in srgb, var(--tblr-green) 20%, transparent) !important;
+          color: var(--tblr-green) !important;
+          border: 1px solid color-mix(in srgb, var(--tblr-green) 30%, transparent) !important;
+        }
+        [data-bs-theme=dark] .badge.bg-lime-lt, .badge.bg-lime-lt {
+          background-color: color-mix(in srgb, var(--tblr-lime) 20%, transparent) !important;
+          color: var(--tblr-lime) !important;
+          border: 1px solid color-mix(in srgb, var(--tblr-lime) 30%, transparent) !important;
+        }
+        [data-bs-theme=dark] .badge.bg-cyan-lt, .badge.bg-cyan-lt {
+          background-color: color-mix(in srgb, var(--tblr-cyan) 20%, transparent) !important;
+          color: var(--tblr-cyan) !important;
+          border: 1px solid color-mix(in srgb, var(--tblr-cyan) 30%, transparent) !important;
+        }
+        [data-bs-theme=dark] .badge.bg-blue-lt, .badge.bg-blue-lt {
+          background-color: color-mix(in srgb, var(--tblr-blue) 20%, transparent) !important;
+          color: var(--tblr-blue) !important;
+          border: 1px solid color-mix(in srgb, var(--tblr-blue) 30%, transparent) !important;
+        }
+        [data-bs-theme=dark] .badge.bg-secondary-lt, .badge.bg-secondary-lt {
+          background-color: color-mix(in srgb, var(--tblr-secondary) 20%, transparent) !important;
+          color: var(--tblr-secondary) !important;
+          border: 1px solid color-mix(in srgb, var(--tblr-secondary) 30%, transparent) !important;
+        }
+        [data-bs-theme=dark] .badge.bg-yellow-lt, .badge.bg-yellow-lt {
+          background-color: color-mix(in srgb, var(--tblr-yellow) 20%, transparent) !important;
+          color: var(--tblr-yellow) !important;
+          border: 1px solid color-mix(in srgb, var(--tblr-yellow) 30%, transparent) !important;
+        }
+      `}</style>
+      <div className="d-flex w-100 gap-1 bg-black p-2 rounded border border-secondary mb-3">
       {stages.map((s, i) => {
         const isActive = s.id === currentState;
         const passed = events.some(e => e.payload?.state === s.id) || (currentState && stages.findIndex(x => x.id === currentState) > i);
@@ -50,7 +83,8 @@ const TimelinePanel: React.FC<{ events: LiveEvent[], currentState?: string }> = 
           </div>
         );
       })}
-    </div>
+      </div>
+    </>
   );
 };
 
@@ -150,7 +184,7 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
                 display: videoReady ? 'block' : 'none',
               }}
             />
-            {!videoReady && connectionState !== 'CONNECTION_LOST' && connectionState !== 'RECONNECTING' && connectionState !== 'SERVER_UNAVAILABLE' && connectionState !== 'INTERRUPTED' && (
+            {!videoReady && connectionState !== 'CONNECTION_LOST' && connectionState !== 'RECONNECTING' && connectionState !== 'INTERRUPTED' && (
               <div className="position-absolute w-100 h-100 d-flex flex-column align-items-center justify-content-center gap-3 p-4 text-center" style={{ zIndex: 5 }}>
                 <div className="spinner-border text-primary" role="status" style={{ width: '2.5rem', height: '2.5rem' }} />
                 <div>
@@ -200,25 +234,7 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
               </div>
             )}
 
-            {connectionState === 'SERVER_UNAVAILABLE' && (
-              <div
-                className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-center p-3"
-                style={{ backgroundColor: 'rgba(40, 0, 0, 0.9)', zIndex: 12, backdropFilter: 'blur(4px)' }}
-              >
-                <div className="rounded-circle bg-danger-lt p-2 text-danger d-flex align-items-center justify-content-center mb-2" style={{ width: 48, height: 48 }}>
-                  <i className="ti ti-server-off fs-2" />
-                </div>
-                <h6 className="text-danger fw-bold mb-1">Unable to connect to the backend server.</h6>
-                <p className="text-white-50 small mb-3">Please ensure the backend is running.</p>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-light px-3 rounded-2"
-                  onClick={() => window.dispatchEvent(new CustomEvent('retry-connection'))}
-                >
-                  Retry
-                </button>
-              </div>
-            )}
+
 
             {connectionState === 'INTERRUPTED' && (
               <div
@@ -237,16 +253,23 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
               </span>
             </div>
 
-            {/* Cycle and FPS Badge — top left */}
+            {/* Cycle and FPS Badge - top left */}
             {hasStatus && (
               <div className="position-absolute" style={{ top: '14px', left: '14px', zIndex: 3 }}>
-                <span className="badge badge-pill bg-blue-lt text-blue px-3 py-2 d-flex align-items-center gap-2" style={{ fontSize: '0.85rem', border: '1px solid currentColor', fontWeight: 600 }}>
+                <span className="badge badge-pill bg-blue-lt px-3 py-2 d-flex align-items-center gap-2" style={{ fontSize: '0.85rem', fontWeight: 600, border: 'none' }}>
                   <span>Cycle #{status?.cycle_stats?.cycle ?? 0}</span>
                   <span style={{ opacity: 0.5 }}>•</span>
                   <span className="">{status?.perf?.fps ?? 0} fps</span>
                 </span>
               </div>
             )}
+
+            {/* Status Header */}
+            <div className="position-absolute w-100 d-flex justify-content-center" style={{ top: '14px', zIndex: 2 }}>
+              <span className="px-4 py-2 fw-bold text-white rounded bg-dark border border-secondary" style={{ backgroundColor: 'rgba(0,0,0,0.7)', fontSize: '1rem', letterSpacing: '0.05rem', boxShadow: '0 4px 12px rgba(0,0,0,0.3)' }}>
+                STATUS: {status?.state ?? 'WAIT_SOCKET_REMOVAL'}
+              </span>
+            </div>
 
             {/* YouTube Shorts-style progress bar */}
             <div className="position-absolute w-100" style={{ bottom: 0, left: 0, height: '4px', backgroundColor: 'rgba(255,255,255,0.15)' }}>
@@ -256,26 +279,23 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
               />
             </div>
 
-            {/* Live Models Overlay — bottom left */}
+            {/* Live Models Overlay - bottom left */}
             {hasStatus && (
               <div className="position-absolute" style={{ bottom: '20px', left: '14px', zIndex: 3 }}>
                 <LiveModelsOverlay live={{ status: status ?? null, capabilities: capabilities ?? null }} />
               </div>
             )}
 
-            {/* Decision Badges — bottom right */}
+            {/* Decision Badges - bottom right */}
             {hasStatus && (
               <div className="position-absolute d-flex flex-column gap-2 align-items-end" style={{ bottom: '20px', right: '14px', zIndex: 3 }}>
-                <span className={`badge badge-pill ${status?.decision?.socket === 'Present' ? 'bg-green-lt text-green' : 'bg-secondary-lt text-secondary'} px-3 py-2`} style={{ fontSize: '0.85rem', border: '1px solid currentColor', fontWeight: 600 }}>
-                  <span className={`badge empty ${status?.decision?.socket === 'Present' ? 'bg-green' : 'bg-secondary'} me-2`} style={{ width: 8, height: 8 }}></span>
+                <span className={`badge badge-pill ${status?.decision?.socket === 'Present' ? 'bg-green-lt' : 'bg-secondary-lt'} px-3 py-2`} style={{ fontSize: '0.85rem', fontWeight: 600, border: 'none' }}>
                   {status?.decision?.socket === 'Present' ? 'Socket present' : 'No socket'}
                 </span>
-                <span className={`badge badge-pill ${status?.decision?.hand === 'Present' ? 'bg-yellow-lt text-yellow' : 'bg-green-lt text-green'} px-3 py-2`} style={{ fontSize: '0.85rem', border: '1px solid currentColor', fontWeight: 600 }}>
-                  <span className={`badge empty ${status?.decision?.hand === 'Present' ? 'bg-yellow' : 'bg-green'} me-2`} style={{ width: 8, height: 8 }}></span>
+                <span className={`badge badge-pill ${status?.decision?.hand === 'Present' ? 'bg-yellow-lt' : 'bg-lime-lt'} px-3 py-2`} style={{ fontSize: '0.85rem', fontWeight: 600, border: 'none' }}>
                   {status?.decision?.hand === 'Present' ? 'Hand present' : 'Hand clear'}
                 </span>
-                <span className={`badge badge-pill ${Object.values(status?.decision?.tubes || {}).filter(v => v === 'Present').length > 0 ? 'bg-cyan-lt text-cyan' : 'bg-secondary-lt text-secondary'} px-3 py-2`} style={{ fontSize: '0.85rem', border: '1px solid currentColor', fontWeight: 600 }}>
-                  <span className={`badge empty ${Object.values(status?.decision?.tubes || {}).filter(v => v === 'Present').length > 0 ? 'bg-cyan' : 'bg-secondary'} me-2`} style={{ width: 8, height: 8 }}></span>
+                <span className={`badge badge-pill ${Object.values(status?.decision?.tubes || {}).filter(v => v === 'Present').length > 0 ? 'bg-cyan-lt' : 'bg-secondary-lt'} px-3 py-2`} style={{ fontSize: '0.85rem', fontWeight: 600, border: 'none' }}>
                   {Object.values(status?.decision?.tubes || {}).filter(v => v === 'Present').length > 0 ? 'Tubes detected' : 'Tubes absent'}
                 </span>
               </div>
@@ -311,7 +331,7 @@ export const LiveInferenceState: React.FC<LiveInferenceStateProps> = ({
             {status?.progress && status.progress.target > 0 && (
               <>
                 <div className="d-flex justify-content-between text-secondary mb-1" style={{ fontSize: '0.7rem' }}>
-                  <span>{status.progress.current} / {status.progress.target} {status.progress.label}</span>
+                  <span>{status.progress.label}</span>
                   <span>{Math.round((status.progress.current / status.progress.target) * 100)}%</span>
                 </div>
                 <div className="progress bg-dark mb-3" style={{ height: '8px' }}>

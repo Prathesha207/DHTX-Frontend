@@ -5,7 +5,10 @@ import {
   IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
   IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
   IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
-  IconHelp, IconCopy, IconDownload, IconVideo, IconShieldCheck, IconMap, IconCloud, IconInfoCircle, IconFolder, IconCircleCheck
+  IconHelp, IconCopy, IconDownload, IconVideo, IconShieldCheck, IconMap, IconCloud, IconInfoCircle, IconFolder, IconCircleCheck,
+  IconPlayerStop, IconFocusCentered, IconX, IconEye, IconEyeOff, IconAlertCircle,
+  IconRefresh, IconPlayerPlay, IconPlayerPause, IconServerOff,
+  IconCpu, IconStack2, IconActivity, IconDeviceDesktopAnalytics, IconServer, IconWifiOff
 } from '@tabler/icons-react';
 
 interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, 'stroke'> {
@@ -22,7 +25,10 @@ const IconRegistry: Record<string, React.ElementType> = {
   IconChevronDown, IconChevronLeft, IconChevronRight, IconChevronUp, IconCloudUpload, IconCurrencyDollar,
   IconGitCommit, IconMail, IconMessageCircle, IconMoon, IconPalette, IconPhone, IconPlus, IconRotate,
   IconSelector, IconSettings, IconShoppingCart, IconSun, IconTrash, IconTrendingDown, IconTrendingUp, IconUser,
-  IconHelp, IconCopy, IconDownload, IconVideo, IconShieldCheck, IconMap, IconCloud, IconInfoCircle, IconFolder, IconCircleCheck
+  IconHelp, IconCopy, IconDownload, IconVideo, IconShieldCheck, IconMap, IconCloud, IconInfoCircle, IconFolder, IconCircleCheck,
+  IconPlayerStop, IconFocusCentered, IconX, IconEye, IconEyeOff, IconAlertCircle,
+  IconRefresh, IconPlayerPlay, IconPlayerPause, IconServerOff,
+  IconCpu, IconStack2, IconActivity, IconDeviceDesktopAnalytics, IconServer, IconWifiOff
 };
 
 export const Icon: React.FC<IconProps> = ({ name, className = 'icon', size, stroke = 2, ...props }) => {

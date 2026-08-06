@@ -190,3 +190,23 @@ body {
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
 }
+
+/* Responsive Scaling for Overlays (InferenceCanvas) */
+@media (max-width: 992px) {
+  .overlay-tl { transform: scale(0.85); transform-origin: top left; }
+  .overlay-tr { transform: scale(0.85); transform-origin: top right; }
+  .overlay-bl { transform: scale(0.85); transform-origin: bottom left; }
+  .overlay-br { transform: scale(0.85); transform-origin: bottom right; }
+}
+@media (max-width: 768px) {
+  .overlay-tl { transform: scale(0.7); transform-origin: top left; }
+  .overlay-tr { transform: scale(0.7); transform-origin: top right; }
+  .overlay-bl { transform: scale(0.7); transform-origin: bottom left; }
+  .overlay-br { transform: scale(0.7); transform-origin: bottom right; }
+}
+@media (max-width: 576px) {
+  .overlay-tl { transform: scale(0.55); transform-origin: top left; }
+  .overlay-tr { transform: scale(0.55); transform-origin: top right; }
+  .overlay-bl { transform: scale(0.55); transform-origin: bottom left; }
+  .overlay-br { transform: scale(0.55); transform-origin: bottom right; }
+}

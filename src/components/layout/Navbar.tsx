@@ -8,7 +8,7 @@ import Icon from '../ui/Icon';
 import Dropdown from '../ui/Dropdown';
 import { useTheme } from '@/context/ThemeContext';
 import InferenceSettingsModal from '../settings/InferenceSettingsModal';
-
+import ConnectionStatusIndicator from './ConnectionStatusIndicator';
 
 interface NavbarProps {
   condensed?: boolean;
@@ -43,8 +43,9 @@ export const Navbar: React.FC<NavbarProps> = ({ condensed = false }) => {
           <Logo className="navbar-brand-autodark pe-0 pe-md-3" showTitle={true} />
 
           {/* Right-side Utilities */}
-          <div className="navbar-nav flex-row order-md-last">
+          <div className="navbar-nav flex-row order-md-last align-items-center">
 
+            <ConnectionStatusIndicator />
 
             <div className="d-flex me-3">
               {/* Theme Settings */}

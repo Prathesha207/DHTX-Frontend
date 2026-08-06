@@ -1,6 +1,6 @@
 // ─── Batch / Video status ─────────────────────────────────────────────────
-export type BatchStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled';
-export type VideoStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled';
+export type BatchStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled' | 'stopping' | 'stopped';
+export type VideoStatus = 'queued' | 'running' | 'completed' | 'failed' | 'interrupted' | 'cancelled' | 'stopping' | 'stopped';
 export type Verdict    = 'NORMAL' | 'ANOMALY' | 'UNKNOWN';
 
 // ─── Card state machine ───────────────────────────────────────────────────
@@ -12,7 +12,10 @@ export type InferenceCardState =
   | 'running'
   | 'completed'
   | 'failed'
-  | 'interrupted';
+  | 'interrupted'
+  | 'stopping'
+  | 'cancelled'
+  | 'upload_timeout';
 
 // ─── REST response shapes ─────────────────────────────────────────────────
 export interface BatchResponse {
@@ -78,6 +81,8 @@ export interface InspectionStatus {
     elapsed_ms: number;
     confidence?: number;
     result?: string;
+    state_label?: string;
+    progress_pct?: number;
   }>;
   decision: {
     socket: string;
@@ -124,8 +129,8 @@ export interface LiveEvent {
 
 // ─── WebSocket message shapes ─────────────────────────────────────────────
 export type WSMessage =
-  | { type: 'batch'; status: BatchStatus }
-  | { type: 'progress'; video_id: number; progress: number; batch_progress?: number; current_frame: number; fps?: number; elapsed_seconds?: number; eta_seconds?: number }
+  | { type: 'batch'; status: BatchStatus; videos_queued?: number; videos_processing?: number; videos_completed?: number; videos_failed?: number; videos_cancelled?: number }
+  | { type: 'progress'; video_id: number; progress: number; batch_progress?: number; current_frame: number; total_frames?: number; fps?: number; elapsed_seconds?: number; eta_seconds?: number }
   | { type: 'cycle'; cycle: number; verdict: Verdict }
   | ({ type: 'status'; batch_id: number; video_run_id: number; timestamp: string } & InspectionStatus)
   | { type: 'event'; batch_id: number; video_run_id: number; timestamp: string; event: string; [key: string]: unknown }
@@ -133,13 +138,14 @@ export type WSMessage =
   | { type: 'log'; level: 'info' | 'warning' | 'error' | 'debug' | 'perf'; message: string; timestamp?: string }
   | { type: 'finished' }
   | { type: 'error'; message: string }
-  | { type: 'frame'; batch_id: number; video_run_id: number; timestamp: string; base64: string }
-  | { type: 'batch_state'; status: string; progress: number; current_video?: number; total_videos?: number; current_frame?: number; fps?: number; elapsed_seconds?: number; eta_seconds?: number; latest_frame?: string | null; latest_logs?: unknown[]; statistics?: Record<string, unknown>; current_cycle?: number | null; cycles?: unknown[]; output_path?: string; summary?: string }
+  | { type: 'frame'; batch_id: number; video_run_id: number; timestamp: string; base64: string; invisible_roi?: [number, number, number, number] | null }
+  | { type: 'batch_state'; status: string; progress: number; batch_progress?: number; video_progress?: number; current_video?: number; total_videos?: number; completed_videos?: number; current_filename?: string; current_frame?: number; total_frames?: number; fps?: number; elapsed_seconds?: number; eta_seconds?: number; latest_frame?: string | null; latest_logs?: unknown[]; statistics?: Record<string, unknown>; current_cycle?: number | null; cycles?: unknown[]; output_path?: string; summary?: string; videos_queued?: number; videos_processing?: number; videos_completed?: number; videos_failed?: number; videos_cancelled?: number }
+  | { type: 'video_started'; filename: string; video_id: number; total_frames: number; fps: number; width: number; height: number; video_index: number; total_videos: number }
   | { type: 'PONG'; timestamp?: string };
 
 // ─── Live WS accumulated state ────────────────────────────────────────────
 export interface LiveLog {
-  id: number;
+  id: number | string;
   level: 'info' | 'warning' | 'error' | 'debug' | 'perf';
   message: string;
   timestamp: string;
@@ -172,8 +178,20 @@ export interface InferenceLiveState {
   connectionState: ConnectionState;
   latestFrameBase64?: string | null;
   totalVideos?: number;
+  completedVideos?: number;
   currentVideo?: number;
+  totalFrames?: number;
+  batchProgress?: number;
+  videoProgress?: number;
+  currentFilename?: string;
   fps?: number;
   elapsed_seconds?: number;
   eta_seconds?: number;
+  sendToggleRoi?: (showRoi: boolean) => void;
+  
+  videos_queued?: number;
+  videos_processing?: number;
+  videos_completed?: number;
+  videos_failed?: number;
+  videos_cancelled?: number;
 }

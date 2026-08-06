@@ -9,6 +9,7 @@ interface InferenceConfig {
   model2_pass_frames: number;
   socket_absent_frames: number;
   socket_loss_abort_frames: number;
+  default_output_dir: string;
 }
 
 interface InferenceSettingsModalProps {
@@ -107,6 +108,11 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
 
   const handleSave = async () => {
     setError(null);
+    if (!isDirty) {
+      onClose();
+      return;
+    }
+
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -145,6 +151,10 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
 
   const handleChange = (field: keyof InferenceConfig, value: string) => {
     if (!config) return;
+    if (field === 'default_output_dir') {
+      setConfig({ ...config, [field]: value });
+      return;
+    }
     const num = parseInt(value, 10);
     setConfig({ ...config, [field]: isNaN(num) ? 0 : num });
   };
@@ -284,6 +294,57 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                           </div>
                         </div>
                       </div>
+
+                      {/* GLOBAL PATHS */}
+                      <div className="col-12">
+                        <div className="card rounded-3">
+                          <div className="card-header py-3">
+                            <h6 className="m-0 text-uppercase tracking-wide fw-bold text-success">Storage Paths</h6>
+                          </div>
+                          <div className="card-body">
+                            <div className="mb-3">
+                              <label className="form-label text-secondary small text-uppercase">Default Output Directory</label>
+                              <div className="input-group input-group-flat shadow-sm rounded-3">
+                                <input 
+                                  type="text" 
+                                  className="form-control px-3" 
+                                  placeholder="outputs" 
+                                  value={config.default_output_dir}
+                                  onChange={(e) => handleChange('default_output_dir', e.target.value)}
+                                  disabled={saving}
+                                />
+                                <span className="input-group-text p-0 border-start-0 bg-transparent">
+                                  <button 
+                                    className="btn btn-primary h-100 px-3 rounded-start-0 rounded-end-3"
+                                    onClick={async () => {
+                                      try {
+                                        if (typeof window !== 'undefined' && !!(window as any).electron) {
+                                          const result = await (window as any).electron.invoke('dialog:openDirectory');
+                                          if (result && result.length > 0) {
+                                            handleChange('default_output_dir', result[0]);
+                                          }
+                                        } else {
+                                          const response = await fetch(`${getApiBase()}/settings/browse-directory`);
+                                          if (response.ok) {
+                                            const data = await response.json();
+                                            handleChange('default_output_dir', data.path);
+                                          }
+                                        }
+                                      } catch (e) {
+                                        console.error('Failed to open directory dialog:', e);
+                                      }
+                                    }}
+                                    type="button"
+                                    disabled={saving}
+                                  >
+                                    Browse
+                                  </button>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -295,7 +356,7 @@ export const InferenceSettingsModal: React.FC<InferenceSettingsModalProps> = ({ 
                   <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
                     Cancel
                   </button>
-                  <button type="button" className="btn btn-primary px-4" onClick={handleSave} disabled={saving || !isDirty || loading}>
+                  <button type="button" className="btn btn-primary px-4" onClick={handleSave} disabled={saving || loading}>
                     {saving ? 'Saving...' : 'Save'}
                   </button>
                 </div>

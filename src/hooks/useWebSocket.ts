@@ -91,22 +91,42 @@ export function useLiveInference(batchId: number | null) {
           switch (msg.type) {
             case 'batch_state': {
               next.batchStatus = msg.status as BatchStatus;
-              next.progress = msg.progress ?? prev.progress;
+              next.progress = msg.batch_progress ?? msg.progress ?? prev.progress;
+              next.batchProgress = msg.batch_progress;
+              next.videoProgress = msg.video_progress;
+              if (msg.total_frames !== undefined) next.totalFrames = msg.total_frames;
+              if (msg.current_frame !== undefined) next.currentFrame = msg.current_frame;
+              if (msg.current_filename !== undefined) next.currentFilename = msg.current_filename;
+              if (msg.total_videos !== undefined) next.totalVideos = msg.total_videos;
+              if (msg.completed_videos !== undefined) next.completedVideos = msg.completed_videos;
+              if (msg.current_video !== undefined) next.currentVideo = msg.current_video;
               if (msg.fps !== undefined) next.fps = msg.fps;
               if (msg.elapsed_seconds !== undefined) next.elapsed_seconds = msg.elapsed_seconds;
               if (msg.eta_seconds !== undefined) next.eta_seconds = msg.eta_seconds;
-              if (msg.latest_frame) next.latestFrameBase64 = msg.latest_frame;
+              if (msg.latest_frame) {
+                next.latestFrameBase64 = msg.latest_frame;
+                const event = new CustomEvent('inference-frame', {
+                  detail: { videoId: (msg as any).current_video_run_id || (msg as any).video_run_id || null, base64: msg.latest_frame, invisible_roi: (msg as any).invisible_roi }
+                });
+                window.dispatchEvent(event);
+              }
               if (msg.cycles && Array.isArray(msg.cycles)) {
                 next.cycles = (msg.cycles as Array<{ cycle: number; verdict: Verdict }>).map(c => ({ cycle: c.cycle, verdict: c.verdict }));
               }
               if (msg.latest_logs && Array.isArray(msg.latest_logs)) {
                 next.logs = (msg.latest_logs as Array<{ level?: LiveLog['level']; message?: string; timestamp?: string }>).map((l, idx) => ({
-                  id: Date.now() + idx,
+                  id: (l.timestamp || "") + "-" + idx,
                   level: l.level || 'info',
                   message: l.message || '',
                   timestamp: l.timestamp || new Date().toISOString()
                 }));
               }
+              if (msg.videos_queued !== undefined) next.videos_queued = msg.videos_queued;
+              if (msg.videos_processing !== undefined) next.videos_processing = msg.videos_processing;
+              if (msg.videos_completed !== undefined) next.videos_completed = msg.videos_completed;
+              if (msg.videos_failed !== undefined) next.videos_failed = msg.videos_failed;
+              if (msg.videos_cancelled !== undefined) next.videos_cancelled = msg.videos_cancelled;
+              
               if (msg.status === 'completed') {
                 next.finished = true;
                 next.connectionState = 'COMPLETED';
@@ -123,6 +143,12 @@ export function useLiveInference(batchId: number | null) {
             }
             case 'batch':
               next.batchStatus = msg.status;
+              if (msg.videos_queued !== undefined) next.videos_queued = msg.videos_queued;
+              if (msg.videos_processing !== undefined) next.videos_processing = msg.videos_processing;
+              if (msg.videos_completed !== undefined) next.videos_completed = msg.videos_completed;
+              if (msg.videos_failed !== undefined) next.videos_failed = msg.videos_failed;
+              if (msg.videos_cancelled !== undefined) next.videos_cancelled = msg.videos_cancelled;
+              
               if (msg.status === 'completed') {
                 next.finished = true;
                 next.connectionState = 'COMPLETED';
@@ -136,24 +162,47 @@ export function useLiveInference(batchId: number | null) {
                 next.connectionState = 'CONNECTED';
               }
               break;
+            case 'video_started':
+              next.currentFilename = msg.filename;
+              next.totalFrames = msg.total_frames;
+              next.currentVideoRunId = msg.video_id;
+              next.currentFrame = 0;
+              next.videoProgress = 0;
+              next.currentVideo = msg.video_index;
+              next.totalVideos = msg.total_videos;
+              if (msg.fps !== undefined) next.fps = msg.fps;
+              
+              // 1. Hard reset transient session states (USER REQUIREMENT)
+              next.cycles = [];
+              next.status = null;
+              next.hasStatus = false;
+              next.logs = [];
+              next.elapsed_seconds = 0;
+              next.eta_seconds = 0;
+              // NOTE: Deliberately NOT resetting next.latestFrameBase64 to prevent blank flashes
+              break;
             case 'progress':
               next.currentFrame = msg.current_frame;
               next.progress = msg.batch_progress ?? msg.progress;
+              next.videoProgress = msg.progress;
               if (msg.fps !== undefined) next.fps = msg.fps;
               if (msg.elapsed_seconds !== undefined) next.elapsed_seconds = msg.elapsed_seconds;
               if (msg.eta_seconds !== undefined) next.eta_seconds = msg.eta_seconds;
+              if (msg.total_frames !== undefined) next.totalFrames = msg.total_frames;
               next.currentVideoRunId = msg.video_id;
               next.progressByVideo = {
                 ...prev.progressByVideo,
                 [msg.video_id]: { progress: msg.progress, current_frame: msg.current_frame },
               };
               break;
-            case 'frame':
-              next.latestFrameBase64 = msg.base64;
-              window.dispatchEvent(new CustomEvent('inference-frame', { 
-                detail: { videoId: msg.video_run_id, base64: msg.base64 } 
-              }));
-              return prev; // Do not trigger a re-render for every frame
+            case 'frame': {
+              const event = new CustomEvent('inference-frame', {
+                detail: { videoId: msg.video_run_id, base64: msg.base64, invisible_roi: msg.invisible_roi }
+              });
+              window.dispatchEvent(event);
+              // don't update React state
+              return prev;
+            }
             case 'cycle': {
               const existingIndex = prev.cycles.findIndex(c => c.cycle === msg.cycle);
               if (existingIndex >= 0) {
@@ -284,28 +333,21 @@ export function useLiveInference(batchId: number | null) {
             return { ...prev, wsConnected: false }; // Normal disconnect when finished
           }
 
-          // Exponential backoff (1s, 2s, 4s, 8s, 16s... max 10 attempts)
-          if (attempt < maxReconnectAttempts) {
-            const delay = Math.min(1000 * Math.pow(2, attempt), 16000);
-            console.log(`[Reconnect] Attempt ${attempt + 1}/${maxReconnectAttempts} in ${delay}ms...`);
-            if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
-            reconnectTimeoutRef.current = setTimeout(() => {
-              connectFn(attempt + 1);
-            }, delay);
-            return {
-              ...prev,
-              wsConnected: false,
-              wsReconnecting: true,
-              reconnectAttempt: attempt + 1,
-              connectionState: attempt === 0 ? 'CONNECTION_LOST' : 'RECONNECTING',
-            };
-          }
-          return {
+          // Exponential backoff up to maxReconnectAttempts, then ping every 10s
+          const delay = attempt < maxReconnectAttempts ? Math.min(1000 * Math.pow(2, attempt), 16000) : 10000;
+          console.log(`[Reconnect] Attempt ${attempt + 1} in ${delay}ms...`);
+          if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+          reconnectTimeoutRef.current = setTimeout(() => {
+            connectFn(attempt >= maxReconnectAttempts ? attempt : attempt + 1);
+          }, delay);
+          const nextState = {
             ...prev,
             wsConnected: false,
-            wsReconnecting: false,
-            connectionState: 'SERVER_UNAVAILABLE',
-          };
+            wsReconnecting: true,
+            reconnectAttempt: attempt + 1,
+            connectionState: attempt === 0 ? 'CONNECTION_LOST' : 'RECONNECTING',
+          } as InferenceLiveState;
+          return nextState;
         });
       },
       // onError
@@ -328,10 +370,23 @@ export function useLiveInference(batchId: number | null) {
         connect(0);
       }
     };
+    
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && batchId) {
+        lastPongRef.current = Date.now();
+        if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+          if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
+          connect(0);
+        }
+      }
+    };
+    
     window.addEventListener('retry-connection', handleRetry);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       window.removeEventListener('retry-connection', handleRetry);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current);
       if (heartbeatIntervalRef.current) clearInterval(heartbeatIntervalRef.current);
       if (reconnectedBannerTimeoutRef.current) clearTimeout(reconnectedBannerTimeoutRef.current);
@@ -342,12 +397,24 @@ export function useLiveInference(batchId: number | null) {
     };
   }, [batchId, connect]);
 
+  // Synchronize WebSocket connection state to the DOM for independent global UI components (Navbar)
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('ws-connection-state', { detail: liveState.connectionState }));
+  }, [liveState.connectionState]);
+
   const lastVerdict = liveState.cycles.length > 0 
     ? liveState.cycles[liveState.cycles.length - 1].verdict 
     : ('UNKNOWN' as Verdict);
 
+  const sendToggleRoi = useCallback((showRoi: boolean) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: 'TOGGLE_ROI', show_roi: showRoi }));
+    }
+  }, []);
+
   return useMemo(() => ({
     ...liveState,
-    lastVerdict
-  }), [liveState, lastVerdict]);
+    lastVerdict,
+    sendToggleRoi
+  }), [liveState, lastVerdict, sendToggleRoi]);
 }

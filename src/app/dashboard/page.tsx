@@ -19,6 +19,7 @@ import BatchProgressHeader from '@/components/features/dashboard/BatchProgressHe
 import BatchResultsList from '@/components/features/dashboard/BatchResultsList';
 import LiveProgressPanel from '@/components/features/dashboard/LiveProgressPanel';
 import LiveTerminalLogViewer from '@/components/features/dashboard/LiveTerminalLogViewer';
+import GlobalHealthBanner from '@/components/features/dashboard/GlobalHealthBanner';
 
 // Services
 import { getBatchVideoRuns } from '@/services/videoService';
@@ -59,7 +60,7 @@ export default function DashboardPage() {
     useEffect(() => {
         let isMounted = true;
         const active = ['uploading', 'starting', 'preparing', 'running'].includes(inferenceStatus);
-        
+
         if (active && startTimeRef.current === null) {
             if (batchId && inferenceStatus === 'running') {
                 import('@/services/batchService').then(({ getBatch }) => {
@@ -77,18 +78,18 @@ export default function DashboardPage() {
                 startTimeRef.current = Date.now();
             }
         }
-        
+
         if (!active) {
             startTimeRef.current = null;
             return;
         }
-        
+
         const id = setInterval(() => {
             if (startTimeRef.current) {
                 setElapsedSecs(Math.floor((Date.now() - startTimeRef.current) / 1000));
             }
         }, 1000);
-        
+
         return () => {
             isMounted = false;
             clearInterval(id);
@@ -103,8 +104,12 @@ export default function DashboardPage() {
             }
         }
         if (live.finished && (inferenceStatus === 'preparing' || inferenceStatus === 'running')) {
-            if (live.batchStatus === 'interrupted' || live.batchStatus === 'cancelled' || live.connectionState === 'INTERRUPTED') {
+            if (live.batchStatus === 'interrupted' || live.connectionState === 'INTERRUPTED') {
                 setInferenceStatus('interrupted');
+            } else if (live.batchStatus === 'cancelled') {
+                setInferenceStatus('cancelled');
+            } else if (live.batchStatus === ('upload_timeout' as any)) {
+                setInferenceStatus('upload_timeout');
             } else if (live.batchStatus === 'failed' && !live.hasStatus && live.progress === 0) {
                 // Truly failed before inference produced any data — show the error screen
                 setInferenceStatus('failed');
@@ -226,6 +231,8 @@ export default function DashboardPage() {
           .log-msg { word-break: break-word; flex: 1; }
         `}} />
 
+                <GlobalHealthBanner />
+
                 <div className="dashboard-row">
 
                     {/* ── Main Inference Panel ── */}
@@ -258,7 +265,7 @@ export default function DashboardPage() {
                             <div className="d-flex flex-column p-0 flex-grow-1" style={{ minHeight: 0 }}>
 
                                 {inferenceStatus === 'idle' && (
-                                    <EmptyState onFilesSelected={addFilesAndAutoStart} disabled={isBackendOffline || live.connectionState === 'SERVER_UNAVAILABLE'} />
+                                    <EmptyState onFilesSelected={addFilesAndAutoStart} disabled={isBackendOffline} />
                                 )}
 
                                 {(inferenceStatus === 'uploading' || inferenceStatus === 'starting') && (
@@ -371,6 +378,36 @@ export default function DashboardPage() {
                                         </p>
                                         <button type="button" className="btn btn-outline-danger px-4 rounded-3" onClick={handleReset}>
                                             Start New Batch
+                                        </button>
+                                    </div>
+                                )}
+
+                                {inferenceStatus === 'cancelled' && (
+                                    <div className="d-flex flex-column align-items-center justify-content-center py-5 text-center" style={{ flex: 1 }}>
+                                        <div className="rounded-circle bg-warning-lt p-3 text-warning d-flex align-items-center justify-content-center mb-3" style={{ width: 64, height: 64 }}>
+                                            <Icon name="x" size={32} />
+                                        </div>
+                                        <h3 className="text-warning fw-bold mb-2">Cancelled by User</h3>
+                                        <p className="text-secondary mb-4" style={{ maxWidth: '420px' }}>
+                                            The inspection batch was cancelled.
+                                        </p>
+                                        <button type="button" className="btn btn-outline-warning px-4 rounded-3" onClick={handleReset}>
+                                            Start New Batch
+                                        </button>
+                                    </div>
+                                )}
+
+                                {inferenceStatus === 'upload_timeout' && (
+                                    <div className="d-flex flex-column align-items-center justify-content-center py-5 text-center" style={{ flex: 1 }}>
+                                        <div className="rounded-circle bg-danger-lt p-3 text-danger d-flex align-items-center justify-content-center mb-3" style={{ width: 64, height: 64 }}>
+                                            <Icon name="clock" size={32} />
+                                        </div>
+                                        <h3 className="text-danger fw-bold mb-2">Upload Timeout</h3>
+                                        <p className="text-secondary mb-4" style={{ maxWidth: '420px' }}>
+                                            The upload process timed out or was abandoned.
+                                        </p>
+                                        <button type="button" className="btn btn-outline-danger px-4 rounded-3" onClick={handleReset}>
+                                            Try Again
                                         </button>
                                     </div>
                                 )}

@@ -9,10 +9,14 @@ import InferenceSettingsModal from '@/components/settings/InferenceSettingsModal
 import { useTheme } from '@/context/ThemeContext';
 import { InferenceUploadCard, UploadStateSnapshot } from '@/components/features/isolated-inference/InferenceUploadCard';
 import { getVideoRun } from '@/services/videoService';
+import { useSystemHealth } from '@/hooks/useSystemHealth';
+import ConnectionStatusIndicator from '@/components/layout/ConnectionStatusIndicator';
+import { connectionManager } from '@/services/ConnectionManager';
 
 export default function InferencePage() {
     const { theme, setTheme, setSettingsOpen } = useTheme();
     const [inferenceSettingsOpen, setInferenceSettingsOpen] = useState(false);
+    const { health } = useSystemHealth();
     const [uploadState, setUploadState] = useState<UploadStateSnapshot | null>(null);
     const [elapsedSecs, setElapsedSecs] = useState(0);
     const startTimeRef = useRef<number | null>(null);
@@ -46,7 +50,7 @@ export default function InferencePage() {
                 startTimeRef.current = Date.now();
             }
         }
-        
+
         if (!active) {
             if (uploadState?.inferenceStatus === 'idle') {
                 startTimeRef.current = null;
@@ -61,17 +65,14 @@ export default function InferencePage() {
                 setElapsedSecs(Math.floor((Date.now() - startTimeRef.current) / 1000));
             }
         }, 1000);
-        
+
         return () => {
             isMounted = false;
             clearInterval(id);
         };
     }, [uploadState?.inferenceStatus, uploadState?.batchId]);
 
-    const [fetchedTotalFrames, setFetchedTotalFrames] = useState<number>(0);
-    const inferenceStartedEvent = uploadState?.live?.events?.find(e => e.event === 'inference_started');
-    const wsTotalFrames = typeof inferenceStartedEvent?.payload?.total_frames === 'number' ? inferenceStartedEvent.payload.total_frames : Number(inferenceStartedEvent?.payload?.total_frames || 0);
-    const totalFrames = wsTotalFrames || fetchedTotalFrames;
+    const totalFrames = uploadState?.live?.totalFrames ?? 0;
 
     // Track mounted state for hydration-safe theme toggle rendering
     const [mounted, setMounted] = useState(false);
@@ -80,31 +81,23 @@ export default function InferencePage() {
         return () => clearTimeout(timer);
     }, []);
 
-    useEffect(() => {
-        if (uploadState?.inferenceStatus === 'running' && uploadState?.videoRunId && !wsTotalFrames && fetchedTotalFrames === 0) {
-            getVideoRun(uploadState.videoRunId).then(v => {
-                if (v.total_frames) {
-                    setFetchedTotalFrames(v.total_frames);
-                }
-            }).catch(() => { });
-        }
-    }, [uploadState?.inferenceStatus, uploadState?.videoRunId, wsTotalFrames, fetchedTotalFrames]);
+
 
     const toggleTheme = (e: React.MouseEvent) => {
         e.preventDefault();
         setTheme(theme === 'dark' ? 'light' : 'dark');
     };
 
-    const currentFrame = uploadState?.live?.status?.frame_stats?.frames_read ?? uploadState?.live?.currentFrame ?? 0;
-    const pct = totalFrames > 0 ? Math.min(100, Math.round((currentFrame / totalFrames) * 100)) : 0;
+    const currentFrame = uploadState?.live?.currentFrame ?? 0;
+    const videoPctRaw = uploadState?.live?.videoProgress ?? (totalFrames > 0 ? Math.min(100, (currentFrame / totalFrames) * 100) : 0);
+    const videoPct = Number.isInteger(videoPctRaw) ? videoPctRaw : Number(videoPctRaw.toFixed(1));
 
-    const currentActiveVideoId = uploadState?.live?.currentVideoRunId ?? uploadState?.videoRunId;
-    const currentVideoIdx = uploadState?.videoRunIds?.findIndex(id => id === currentActiveVideoId) ?? -1;
-    const totalFiles = uploadState?.files?.length || uploadState?.live?.totalVideos || 1;
-    const currentFileNumber = currentVideoIdx >= 0 ? currentVideoIdx + 1 : (uploadState?.live?.currentVideo ?? 1);
-    const currentFileName = currentVideoIdx >= 0 
-        ? uploadState?.files?.[currentVideoIdx]?.name 
-        : (uploadState?.files?.[0]?.name || (currentActiveVideoId && uploadState?.live?.statusByVideo?.[currentActiveVideoId]?.input_filename) || '---');
+    const totalFiles = uploadState?.live?.totalVideos ?? 1;
+    const completedVideos = uploadState?.live?.completedVideos ?? 0;
+    const processingVideoNum = uploadState?.live?.currentVideo ?? 1;
+    const batchPct = uploadState?.live?.batchProgress ?? (totalFiles > 0 ? Math.round((completedVideos / totalFiles) * 100) : 0);
+
+    const currentFileName = uploadState?.live?.currentFilename ?? '---';
 
     return (
         <div className="page" style={{ height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -118,13 +111,13 @@ export default function InferencePage() {
                     </div>
 
                     {/* Right Utilities: Theme Icon, Settings Icon, Login Button */}
-                    <div className="navbar-nav flex-row align-items-center gap-2">
-
+                    <div className="navbar-nav flex-row align-items-center gap-2 flex-nowrap flex-shrink-0" style={{ minWidth: 0 }}>
+                        <ConnectionStatusIndicator />
                         {/* Live Inference Chips */}
                         {uploadState?.inferenceStatus === 'running' && (
-                            <div className="d-none d-lg-flex align-items-center gap-2 me-2">
-                                <div className="hchip"><span className="dot" style={{ width: 6, height: 6, backgroundColor: '#33d17e', borderRadius: '50%', display: 'inline-block', boxShadow: '0 0 6px #33d17e' }}></span> Model <b className="ms-1">v2.4.1</b></div>
-                                <div className="hchip">Elapsed <b className="ms-1">{
+                            <div className="d-none d-lg-flex align-items-center gap-2 me-2 flex-nowrap flex-shrink-0">
+                                <div className="hchip flex-shrink-0 text-nowrap" style={{ width: '90px', justifyContent: 'center' }}><span className="dot" style={{ width: 6, height: 6, backgroundColor: '#33d17e', borderRadius: '50%', display: 'inline-block', boxShadow: '0 0 6px #33d17e' }}></span> Model <b className="ms-1">v2.4.1</b></div>
+                                <div className="hchip flex-shrink-0 text-nowrap" style={{ width: '120px', justifyContent: 'center' }}>Elapsed <b className="ms-1">{
                                     (() => {
                                         const sec = elapsedSecs;
                                         const h = Math.floor(sec / 3600);
@@ -133,19 +126,43 @@ export default function InferencePage() {
                                         return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
                                     })()
                                 }</b></div>
-                                <div className="hchip">ETA <b className="ms-1">{
+                                <div className="hchip flex-shrink-0 text-nowrap" style={{ width: '120px', justifyContent: 'center' }}>ETA <b className="ms-1">{
                                     (() => {
-                                        const fps = uploadState?.live?.status?.perf?.fps ?? 0;
-                                        let sec = 0;
-                                        if (fps > 0 && totalFrames > currentFrame) {
-                                            sec = Math.floor((totalFrames - currentFrame) / fps);
+                                        if (completedVideos === 0) {
+                                            const fps = uploadState?.live?.status?.perf?.fps ?? uploadState?.live?.fps ?? 0;
+                                            if (fps > 0 && totalFrames > currentFrame) {
+                                                const sec = Math.floor((totalFrames - currentFrame) / fps);
+                                                const h = Math.floor(sec / 3600);
+                                                const m = Math.floor((sec % 3600) / 60);
+                                                const s = Math.floor(sec % 60);
+                                                return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                                            }
+                                            return 'Estimating...';
                                         }
+
+                                        const remainingVideos = totalFiles - completedVideos;
+                                        if (remainingVideos <= 0) return '00:00:00';
+
+                                        const avgPerVideo = elapsedSecs / completedVideos;
+                                        const sec = Math.floor(avgPerVideo * remainingVideos);
+
                                         const h = Math.floor(sec / 3600);
                                         const m = Math.floor((sec % 3600) / 60);
                                         const s = Math.floor(sec % 60);
                                         return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
                                     })()
                                 }</b></div>
+                            </div>
+                        )}
+
+                        {uploadState?.inferenceStatus !== 'running' && uploadState?.inferenceStatus !== 'preparing' && uploadState?.inferenceStatus !== 'starting' && health && (
+                            <div className="d-none d-lg-flex align-items-center gap-2 me-2 flex-nowrap flex-shrink-0">
+                                <div className="hchip flex-shrink-0 text-nowrap" style={{ justifyContent: 'center' }}>
+                                    <Icon name="device-desktop-analytics" size={14} className="me-1" /> GPU: <b className="ms-1">{health.hardware?.gpu_memory || '0MB'}</b>
+                                </div>
+                                <div className="hchip flex-shrink-0 text-nowrap" style={{ justifyContent: 'center' }}>
+                                    <Icon name="activity" size={14} className="me-1" /> Queue: <b className="ms-1">{health.queue_length || 0}</b>
+                                </div>
                             </div>
                         )}
 
@@ -280,16 +297,16 @@ export default function InferencePage() {
                                         </div>
                                         <div className="card-body p-3 small d-flex flex-column justify-content-center">
                                             <div className="d-flex justify-content-between align-items-center mb-2">
-                                                <span className="text-secondary">Video Queue:</span>
-                                                <span className="fw-bold">{currentFileNumber} / {totalFiles}</span>
+                                                <span className="text-secondary">Video:</span>
+                                                <span className="fw-bold">{processingVideoNum} / {totalFiles}</span>
                                             </div>
-                                            <div className="d-flex justify-content-between align-items-center mb-2">
+                                            {/* <div className="d-flex justify-content-between align-items-center mb-2">
                                                 <span className="text-secondary">Progress:</span>
-                                                <span className="fw-bold text-primary">{pct}%</span>
+                                                <span className="fw-bold text-primary">{batchPct}%</span>
                                             </div>
                                             <div className="progress progress-sm mb-3">
-                                                <div className="progress-bar bg-primary" style={{ width: `${pct}%` }}></div>
-                                            </div>
+                                                <div className="progress-bar bg-primary" style={{ width: `${batchPct}%` }}></div>
+                                            </div> */}
                                             <div className="mt-2 pt-3 border-top">
                                                 <div className="text-secondary mb-1" style={{ fontSize: '0.7rem' }}>Current File</div>
                                                 <div className="text-break text-primary fw-medium" title={currentFileName}>
@@ -300,6 +317,13 @@ export default function InferencePage() {
                                                         <path d="M9 12l6 -3l-3 -3z" transform="rotate(90 12 11)"></path>
                                                     </svg>
                                                     {currentFileName}
+                                                </div>
+                                                <div className="d-flex justify-content-between align-items-center mt-2">
+                                                    <span className="text-secondary" style={{ fontSize: '0.75rem' }}>Current Video:</span>
+                                                    <span className="fw-bold" style={{ fontSize: '0.75rem' }}>{currentFrame} / {totalFrames} Frames ({videoPct}%)</span>
+                                                </div>
+                                                <div className="progress progress-sm mt-1">
+                                                    <div className="progress-bar bg-info" style={{ width: `${videoPct}%` }}></div>
                                                 </div>
                                             </div>
                                         </div>
@@ -337,15 +361,36 @@ export default function InferencePage() {
                                 <div className="card-header py-2 px-3 d-flex justify-content-between align-items-center">
                                     <h3 className="card-title text-secondary small m-0 d-flex align-items-center gap-2" style={{ fontSize: '0.75rem', letterSpacing: '0.05em' }}>
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
-                                            <path d="M4 17l6-6-6-6M12 19h8"/>
+                                            <path d="M4 17l6-6-6-6M12 19h8" />
                                         </svg>
-                                        TERMINAL LOGS 
+                                        TERMINAL LOGS
                                     </h3>
-                                    {uploadState?.inferenceStatus === 'running' && (
-                                        <div className="d-flex align-items-center gap-1 text-success fw-bold" style={{ fontSize: '0.62rem', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                                            <span className="spinner-grow spinner-grow-sm text-success" style={{ width: '6px', height: '6px' }}></span> LIVE
-                                        </div>
-                                    )}
+                                    <div className="d-flex align-items-center gap-2">
+                                        <button 
+                                            className="btn btn-sm btn-link text-secondary text-decoration-none p-0" 
+                                            onClick={() => window.dispatchEvent(new Event('clear-live-logs'))}
+                                            title="Clear Terminal"
+                                        >
+                                            <Icon name="trash" size={14} />
+                                        </button>
+                                        <button 
+                                            className="btn btn-sm btn-link text-secondary text-decoration-none p-0" 
+                                            onClick={() => {
+                                                if (uploadState?.live?.currentVideoRunId) {
+                                                    const apiBase = connectionManager.getApiBase();
+                                                    window.open(`${apiBase}/logs/video/${uploadState.live.currentVideoRunId}`, '_blank');
+                                                }
+                                            }}
+                                            title="Download Logs"
+                                        >
+                                            <Icon name="download" size={14} />
+                                        </button>
+                                        {uploadState?.inferenceStatus === 'running' && (
+                                            <div className="d-flex align-items-center gap-1 text-success fw-bold ms-2" style={{ fontSize: '0.62rem', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                                                <span className="spinner-grow spinner-grow-sm text-success" style={{ width: '6px', height: '6px' }}></span> LIVE
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
                                 <div className="terminal-wrap theme-terminal-wrap" style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', overflow: 'hidden' }}>
                                     <div className="terminal-bg theme-terminal-bg" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', opacity: 0.5 }}></div>
@@ -355,13 +400,13 @@ export default function InferencePage() {
                                             const isError = lvl === 'error' || lvl === 'fail';
                                             const isWarn = lvl === 'warning' || lvl === 'warn';
                                             const isSuccess = lvl === 'success' || lvl === 'pass';
-                                            
+
                                             // Fallback to info color, or perf color for others
                                             const tagColor = isError ? '#ff4d5e' : (isWarn ? '#ffb020' : (isSuccess ? '#33d17e' : (lvl === 'perf' ? '#22d3ee' : '#3fa9ff')));
-                                            
+
                                             // Extract time
                                             const timeMatch = log.timestamp ? new Date(log.timestamp).toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
-                                            
+
                                             return (
                                                 <div key={log.id || i} className="term-line" style={{ lineHeight: 1.75, whiteSpace: 'pre-wrap', wordBreak: 'break-word', display: 'flex', gap: '8px', animation: 'fadeIn .3s ease forwards' }}>
                                                     {timeMatch && <span className="term-time" style={{ color: '#5b6577', flexShrink: 0 }}>{timeMatch}</span>}
@@ -382,7 +427,8 @@ export default function InferencePage() {
                                             </div>
                                         )}
                                     </div>
-                                    <style dangerouslySetInnerHTML={{__html: `
+                                    <style dangerouslySetInnerHTML={{
+                                        __html: `
                                         @keyframes fadeIn{from{opacity:0; transform:translateY(2px);} to{opacity:1; transform:translateY(0);}}
                                         @keyframes blink{50%{opacity:0;}}
                                         .terminal::-webkit-scrollbar { width: 8px; height: 8px; }

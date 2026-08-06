@@ -29,6 +29,7 @@ export const useUpload = (options: UseUploadOptions = {}) => {
   const [videoRunId, setVideoRunId] = useState<number | null>(null); // For single video uploads
   const [videoRunIds, setVideoRunIds] = useState<number[]>([]); // For folder uploads
   const [isBackendOffline, setIsBackendOffline] = useState<boolean>(false);
+  const [isHydrating, setIsHydrating] = useState<boolean>(true);
 
   useEffect(() => {
     const checkBackend = async () => {
@@ -110,9 +111,16 @@ export const useUpload = (options: UseUploadOptions = {}) => {
                 localStorage.removeItem('active_video_run_id');
               } catch {}
               setInferenceStatus('idle');
+            })
+            .finally(() => {
+              setIsHydrating(false);
             });
+        } else {
+          setIsHydrating(false);
         }
-      } catch {}
+      } catch {
+        setIsHydrating(false);
+      }
     }, 0);
     return () => clearTimeout(timer);
   }, []);
@@ -253,10 +261,10 @@ export const useUpload = (options: UseUploadOptions = {}) => {
 
       let response;
       if (activeMode === 'video') {
-        response = await uploadVideo(processedFiles[0].file, batchName, onProgress);
+        response = await uploadVideo(processedFiles[0].file, batchName, null, onProgress);
       } else {
         const fileObjs = processedFiles.map(f => f.file);
-        response = await uploadFolder(fileObjs, batchName, onProgress);
+        response = await uploadFolder(fileObjs, batchName, null, onProgress);
       }
 
       setBatchId(response.batch_id);
