@@ -70,8 +70,8 @@ export const TerminalLogsCard: React.FC<TerminalLogsCardProps> = ({ lines, onCle
 
   return (
     <div
-      className="card w-100 mt-3 mb-3 mb-lg-0 d-flex flex-column flex-fill"
-      style={{ minHeight: 0, overflow: "hidden" }}
+      className="card w-100 mt-3 mb-3 mb-lg-0 d-flex flex-column"
+      style={{ flex: 1, minHeight: 0, overflow: "hidden" }}
     >
       <style>{`
         .terminal-scroll-area {

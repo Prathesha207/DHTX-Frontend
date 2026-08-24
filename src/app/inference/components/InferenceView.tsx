@@ -153,17 +153,17 @@ export const InferenceView: React.FC<InferenceViewProps> = ({
                   {/* Top-Center: Cycle Verdict Status Card */}
                   {(telemetry.cycle?.number ?? 0) > 0 && (
                     <div className="position-absolute top-0 start-50 translate-middle-x p-3 pointer-events-none overlay-scale" style={{ zIndex: 10 }}>
-                      <span className={`badge py-2 px-4 shadow d-flex align-items-center gap-2 ${
-                        telemetry.cycle?.verdict === "ANOMALY" ? "bg-red text-white animate-pulse" :
+                      <span className={`badge py-2 px-3 shadow d-flex align-items-center gap-2 ${
+                        telemetry.cycle?.verdict === "ANOMALY" ? "bg-red text-white" :
                         telemetry.cycle?.verdict === "NORMAL" ? "bg-green text-white" :
                         "bg-dark text-white opacity-75"
-                      }`} style={{ fontSize: "0.875rem" }}>
+                      }`} style={{ fontSize: "0.75rem" }}>
                         {telemetry.cycle?.verdict === "NORMAL" ? (
-                          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
                         ) : telemetry.cycle?.verdict === "ANOMALY" ? (
-                          <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                          <AlertTriangle className="w-4 h-4 flex-shrink-0 animate-ping" />
                         ) : (
-                          <HelpCircle className="w-5 h-5 flex-shrink-0 text-white opacity-50" />
+                          <HelpCircle className="w-4 h-4 flex-shrink-0 text-white opacity-50" />
                         )}
                         <span className="fw-bold tracking-widest text-uppercase">
                           {telemetry.cycle?.verdict === "ANOMALY" ? "Anomaly" : telemetry.cycle?.verdict === "NORMAL" ? "Normal" : "Evaluating"}
