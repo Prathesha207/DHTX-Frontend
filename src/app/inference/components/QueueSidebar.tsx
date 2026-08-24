@@ -188,7 +188,7 @@ export const QueueSidebar: React.FC<QueueSidebarProps> = ({ batchId, onCurrentVi
       `}</style>
       <div
         className="card w-100 d-flex flex-column mb-3 mb-lg-0"
-        style={{ flex: 1, minHeight: 0, overflow: "hidden" }}
+        style={{ flex: "0 1 auto", maxHeight: "50%", minHeight: 0, overflow: "hidden" }}
       >
         {/* Header */}
         <div className="card-header d-flex align-items-center justify-content-between p-3 border-bottom">
