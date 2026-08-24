@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle2, AlertTriangle, HelpCircle, Hand, Target, Minus } from "lucide-react";
+import { CheckCircle2, AlertTriangle, HelpCircle, Hand, Target, Minus, Zap, GitBranch, Plug } from "lucide-react";
 import Icon from "@/components/ui/Icon";
 
 interface Telemetry {
@@ -135,146 +135,127 @@ export const InferenceView: React.FC<InferenceViewProps> = ({
               {/* --- UI OVERLAYS --- */}
               {telemetry && (
                 <>
-                  {/* Top-Left: Core Stats */}
+                  {/* Top-Left: Cycle & FPS */}
                   <div className="position-absolute top-0 start-0 p-3 pointer-events-none overlay-scale overlay-tl" style={{ zIndex: 10 }}>
-                    <div className="card shadow-sm m-0">
-                      <div className="card-body p-2 px-3 d-flex align-items-center gap-2">
-                        <span className="fw-bold text-body text-sm tracking-widest text-uppercase">
-                          Cycle #{telemetry.cycle?.number?.toString().padStart(3, '0') || '001'}
-                        </span>
-                        <span className="text-muted">|</span>
-                        <span className="fw-bold text-primary text-sm tracking-widest text-uppercase">
-                          {telemetry.video?.fps?.toFixed(1) || "0.0"} FPS
-                        </span>
+                    <div className="d-flex align-items-center bg-dark rounded-pill px-3 py-2 shadow-sm gap-3" style={{ border: "1px solid rgba(255,255,255,0.05)" }}>
+                      <div className="d-flex align-items-center gap-2">
+                        <Target className="w-4 h-4 text-white" />
+                        <span className="fw-bold text-white fs-6" style={{ letterSpacing: "0.5px" }}>Cycle {telemetry.cycle?.number?.toString().padStart(3, '0') || '001'}</span>
+                      </div>
+                      <div className="border-start border-secondary" style={{ height: "16px", opacity: 0.5 }}></div>
+                      <div className="d-flex align-items-center gap-2">
+                        <Zap className="w-4 h-4 text-[#4ADE80]" />
+                        <span className="fw-bold fs-6 text-[#4ADE80]">{telemetry.video?.fps?.toFixed(1) || "0.0"} fps</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Top-Center: Cycle Verdict Status Card */}
+                  {/* Top-Center: Cycle Verdict */}
                   {(telemetry.cycle?.number ?? 0) > 0 && (
                     <div className="position-absolute top-0 start-50 translate-middle-x p-3 pointer-events-none overlay-scale" style={{ zIndex: 10 }}>
-                      <span className={`badge py-2 px-3 shadow d-flex align-items-center gap-2 ${
-                        telemetry.cycle?.verdict === "ANOMALY" ? "bg-red text-white" :
-                        telemetry.cycle?.verdict === "NORMAL" ? "bg-green text-white" :
+                      <div className={`rounded-pill px-4 py-2 shadow-sm d-flex align-items-center gap-2 ${
+                        telemetry.cycle?.verdict === "ANOMALY" ? "bg-[#991B1B] text-[#FCA5A5]" :
+                        telemetry.cycle?.verdict === "NORMAL" ? "bg-[#166534] text-[#86EFAC]" :
                         "bg-dark text-white opacity-75"
-                      }`} style={{ fontSize: "0.75rem" }}>
+                      }`} style={{ border: telemetry.cycle?.verdict ? "none" : "1px solid rgba(255,255,255,0.1)" }}>
                         {telemetry.cycle?.verdict === "NORMAL" ? (
                           <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
                         ) : telemetry.cycle?.verdict === "ANOMALY" ? (
                           <AlertTriangle className="w-4 h-4 flex-shrink-0 animate-ping" />
                         ) : (
-                          <HelpCircle className="w-4 h-4 flex-shrink-0 text-white opacity-50" />
+                          <HelpCircle className="w-4 h-4 flex-shrink-0 opacity-50" />
                         )}
-                        <span className="fw-bold tracking-widest text-uppercase">
+                        <span className="fw-bold fs-6" style={{ letterSpacing: "0.5px" }}>
                           {telemetry.cycle?.verdict === "ANOMALY" ? "Anomaly" : telemetry.cycle?.verdict === "NORMAL" ? "Normal" : "Evaluating"}
                         </span>
-                      </span>
+                      </div>
                     </div>
                   )}
 
-                  {/* Top-Right: Frame Stats */}
+                  {/* Top-Right: Frame & Latency */}
                   <div className="position-absolute top-0 end-0 p-3 pointer-events-none overlay-scale overlay-tr" style={{ zIndex: 10 }}>
-                    <div className="card shadow-sm m-0 min-w-[150px]">
-                      <div className="card-body p-2 px-3 d-flex flex-column gap-1">
-                        <div className="d-flex justify-content-between gap-4">
-                          <span className="text-muted text-xs fw-bold tracking-widest text-uppercase">Frame</span>
-                          <span className="text-primary text-xs font-monospace fw-bold">{telemetry.video?.frame?.toString().padStart(4, '0') || '0000'}</span>
-                        </div>
-                        <div className="d-flex justify-content-between gap-4">
-                          <span className="text-muted text-xs fw-bold tracking-widest text-uppercase">MS</span>
-                          <span className="text-warning text-xs font-monospace fw-bold">{telemetry.video?.frame_ms?.toFixed(1) || "0.0"} <span className="text-muted">(avg {telemetry.video?.frame_ms_avg?.toFixed(1) || "0.0"})</span></span>
-                        </div>
+                    <div className="bg-dark rounded-4 px-4 py-2 shadow-sm d-flex flex-column justify-content-center gap-1" style={{ border: "1px solid rgba(255,255,255,0.05)" }}>
+                      <div className="d-flex justify-content-between align-items-center gap-4">
+                        <span className="text-secondary fw-semibold fs-6">frame</span>
+                        <span className="fw-bold text-white fs-6">{telemetry.video?.frame?.toString().padStart(4, '0') || '0000'}</span>
+                      </div>
+                      <div className="d-flex justify-content-between align-items-center gap-4">
+                        <span className="text-secondary fw-semibold fs-6">latency</span>
+                        <span className="fw-bold text-[#FBBF24] fs-6">{telemetry.video?.frame_ms?.toFixed(0) || "0"} ms</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Bottom-Left: Live Detection States */}
-                  <div className="position-absolute bottom-0 start-0 p-3 d-flex flex-column gap-2 pointer-events-none overlay-scale overlay-bl" style={{ zIndex: 10 }}>
+                  <div className="position-absolute bottom-0 start-0 p-3 d-flex flex-column gap-2 pointer-events-none overlay-scale overlay-bl" style={{ zIndex: 10, alignItems: 'flex-start' }}>
                     <AnimatePresence>
                       {telemetry.hand?.in_roi && (
-                        <motion.div
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0, x: -10 }}
-                          className="d-flex"
-                        >
-                          <span className="badge bg-yellow text-dark py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
-                            <Hand className="w-4 h-4 flex-shrink-0 animate-bounce" />
-                            <span className="fw-bold tracking-widest text-uppercase">Hand In ROI</span>
-                          </span>
+                        <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }}>
+                          <div className="rounded-pill bg-[#C89B53] text-dark px-4 py-2 shadow-sm d-flex align-items-center gap-2">
+                            <Hand className="w-4 h-4 flex-shrink-0" />
+                            <span className="fw-bold fs-6">Hand in ROI</span>
+                          </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
 
-                    <div className="d-flex">
-                      <span className={`badge py-2 px-3 shadow d-flex align-items-center gap-2 ${telemetry.socket?.present ? "bg-indigo text-white" : "bg-dark text-white opacity-75"}`} style={{ fontSize: "0.75rem" }}>
-                        <div className={`w-2.5 h-2.5 flex-shrink-0 rounded-circle ${telemetry.socket?.present ? "bg-white animate-pulse" : "bg-secondary"}`}></div>
-                        <span className="fw-bold tracking-widest text-uppercase">
-                          {telemetry.socket?.present ? "Socket Present" : "Socket Absent"}
+                    <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
+                      <div className={`rounded-pill px-4 py-2 shadow-sm d-flex align-items-center gap-2 ${telemetry.socket?.present ? "bg-[#3B82F6] text-white" : "bg-dark text-white opacity-75"}`}>
+                        <Plug className="w-4 h-4 flex-shrink-0" />
+                        <span className="fw-bold fs-6">
+                          {telemetry.socket?.present ? "Socket present" : "Socket absent"}
                         </span>
-                      </span>
-                    </div>
+                      </div>
+                    </motion.div>
 
-                    <div className="d-flex">
-                      {!telemetry.models?.model_1?.passed ? (
-                        <span className="badge bg-dark text-white opacity-75 py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
-                          <span className="fw-bold tracking-widest text-uppercase">Sequence Wait</span>
+                    <motion.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
+                      <div className={`rounded-pill px-4 py-2 shadow-sm d-flex align-items-center gap-2 ${
+                        !telemetry.models?.model_1?.passed ? "bg-dark text-white opacity-75" :
+                        telemetry.tube?.order_status === "OK" ? "bg-[#22C55E] text-white" :
+                        telemetry.tube?.order_status === "ANOMALY" ? "bg-[#EF4444] text-white" :
+                        "bg-[#EAB308] text-dark"
+                      }`}>
+                        {!telemetry.models?.model_1?.passed ? <HelpCircle className="w-4 h-4" /> : telemetry.tube?.order_status === "OK" ? <CheckCircle2 className="w-4 h-4" /> : telemetry.tube?.order_status === "ANOMALY" ? <AlertTriangle className="w-4 h-4 animate-ping" /> : <HelpCircle className="w-4 h-4" />}
+                        <span className="fw-bold fs-6">
+                          {!telemetry.models?.model_1?.passed ? "Sequence wait" : telemetry.tube?.order_status === "OK" ? "Sequence normal" : telemetry.tube?.order_status === "ANOMALY" ? "Sequence anomaly" : "Sequence unknown"}
                         </span>
-                      ) : telemetry.tube?.order_status === "OK" ? (
-                        <span className="badge bg-green text-white py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
-                          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-                          <span className="fw-bold tracking-widest text-uppercase">Sequence Normal</span>
-                        </span>
-                      ) : telemetry.tube?.order_status === "ANOMALY" ? (
-                        <span className="badge bg-red text-white py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
-                          <AlertTriangle className="w-4 h-4 flex-shrink-0 animate-pulse" />
-                          <span className="fw-bold tracking-widest text-uppercase">Sequence Anomaly</span>
-                        </span>
-                      ) : (
-                        <span className="badge bg-yellow text-dark py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
-                          <HelpCircle className="w-4 h-4 flex-shrink-0" />
-                          <span className="fw-bold tracking-widest text-uppercase">Sequence Unknown</span>
-                        </span>
-                      )}
-                    </div>
+                      </div>
+                    </motion.div>
                   </div>
 
                   {/* Bottom-Right: Validation Progress Bars */}
                   {((telemetry.models?.model_1?.frames_processed ?? 0) > 0 || (telemetry.models?.model_2?.frames_processed ?? 0) > 0) && (
                     <div className="position-absolute bottom-0 end-0 p-3 pointer-events-none overlay-scale overlay-br" style={{ zIndex: 10 }}>
-                      <div className="card shadow-sm m-0 min-w-[280px]">
-                        <div className="card-body p-3">
-                          {/* Socket Detection */}
-                          <div className="d-flex align-items-center justify-content-between mb-1">
-                            <div className="d-flex align-items-center gap-2">
-                              <Target className="w-3 h-3 text-muted" strokeWidth={2} />
-                              <div className={`w-2 h-2 rounded-circle ${telemetry.models?.model_1?.passed ? 'bg-teal' : 'bg-secondary'}`}></div>
-                              <span className="fw-bold text-body text-sm">Socket Detection</span>
-                            </div>
-                            <span className={`fw-bold text-xs text-uppercase ${telemetry.models?.model_1?.passed ? "text-teal" : (telemetry.models?.model_1?.frames_processed ?? 0) > 0 ? "text-teal" : "text-muted"}`}>
-                              {telemetry.models?.model_1?.passed ? "Passed" : (telemetry.models?.model_1?.frames_processed ?? 0) > 0 ? "Running" : "Idle"}
-                            </span>
+                      <div className="bg-dark rounded-4 p-3 shadow-sm" style={{ minWidth: "260px", border: "1px solid rgba(255,255,255,0.05)" }}>
+                        
+                        {/* Socket Detection */}
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <div className="d-flex align-items-center gap-2">
+                            <Target className="w-4 h-4 text-white" />
+                            <span className="fw-bold text-white fs-6">Socket detection</span>
                           </div>
-                          <div className="d-flex justify-content-end align-items-center mb-2">
-                            <span className="text-muted text-xs font-monospace">{telemetry.models?.model_1 ? `${telemetry.models.model_1.frames_processed} / ${telemetry.models.model_1.total_req || 30}` : '-'}</span>
-                          </div>
-                          <div className="border-bottom w-100 mb-2"></div>
-
-                          {/* Tube Detector */}
-                          <div className={`d-flex align-items-center justify-content-between mb-1 ${!telemetry.models?.model_1?.passed ? 'opacity-60' : ''}`}>
-                            <div className="d-flex align-items-center gap-2">
-                              <Minus className="w-3 h-3 text-muted" strokeWidth={2} />
-                              <div className={`w-2 h-2 rounded-circle ${telemetry.models?.model_2?.passed ? 'bg-teal' : 'bg-secondary'}`}></div>
-                              <span className="fw-bold text-body text-sm">Tube Detector</span>
-                            </div>
-                            <span className={`fw-bold text-xs text-uppercase ${telemetry.models?.model_2?.passed ? "text-teal" : telemetry.models?.model_1?.passed ? "text-teal" : "text-muted"}`}>
-                              {telemetry.models?.model_2?.passed ? "Passed" : telemetry.models?.model_1?.passed ? "Running" : "Idle"}
-                            </span>
-                          </div>
-                          <div className={`d-flex justify-content-end align-items-center mb-1 ${!telemetry.models?.model_1?.passed ? 'opacity-60' : ''}`}>
-                            <span className="text-muted text-xs font-monospace">{telemetry.models?.model_2 ? `${telemetry.models.model_2.frames_processed} / ${telemetry.models.model_2.total_req || 30}` : '-'}</span>
-                          </div>
+                          <span className="text-secondary font-monospace fs-6">
+                            {telemetry.models?.model_1 ? `${telemetry.models.model_1.frames_processed} / ${telemetry.models.model_1.total_req || 30}` : '0 / 30'}
+                          </span>
                         </div>
+                        <div className="w-100 mb-3" style={{ height: "3px", backgroundColor: "rgba(255,255,255,0.1)" }}>
+                          <div className="h-100 bg-[#22C55E]" style={{ width: `${Math.min(100, ((telemetry.models?.model_1?.frames_processed || 0) / (telemetry.models?.model_1?.total_req || 30)) * 100)}%` }}></div>
+                        </div>
+
+                        {/* Tube Detector */}
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <div className="d-flex align-items-center gap-2">
+                            <GitBranch className="w-4 h-4 text-white" />
+                            <span className="fw-bold text-white fs-6">Tube detector</span>
+                          </div>
+                          <span className="text-secondary font-monospace fs-6">
+                            {telemetry.models?.model_2 ? `${telemetry.models.model_2.frames_processed} / ${telemetry.models.model_2.total_req || 30}` : '0 / 30'}
+                          </span>
+                        </div>
+                        <div className="w-100" style={{ height: "3px", backgroundColor: "rgba(255,255,255,0.1)" }}>
+                          <div className="h-100 bg-[#EF4444]" style={{ width: `${Math.min(100, ((telemetry.models?.model_2?.frames_processed || 0) / (telemetry.models?.model_2?.total_req || 30)) * 100)}%` }}></div>
+                        </div>
+
                       </div>
                     </div>
                   )}
