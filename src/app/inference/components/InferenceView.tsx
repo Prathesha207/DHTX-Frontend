@@ -197,36 +197,46 @@ export const InferenceView: React.FC<InferenceViewProps> = ({
                           initial={{ opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
                           exit={{ opacity: 0, x: -10 }}
-                          className="px-4 py-2 rounded-xl backdrop-blur-md border flex items-center gap-2 shadow-lg transition-colors bg-amber-500/20 dark:bg-amber-500/30 border-amber-500/40 text-amber-700 dark:text-amber-300"
+                          className="d-flex"
                         >
-                          <Hand className="w-4 h-4 flex-shrink-0 animate-bounce" />
-                          <span className="text-sm fw-bold tracking-widest text-uppercase">
-                            Hand In ROI
+                          <span className="badge bg-yellow text-dark py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
+                            <Hand className="w-4 h-4 flex-shrink-0 animate-bounce" />
+                            <span className="fw-bold tracking-widest text-uppercase">Hand In ROI</span>
                           </span>
                         </motion.div>
                       )}
                     </AnimatePresence>
 
-                    <div className={`px-4 py-2 rounded-xl backdrop-blur-md border flex items-center gap-2 shadow-lg transition-colors 
-                      ${telemetry.socket?.present 
-                        ? 'bg-teal-500/20 dark:bg-teal-500/30 border-teal-500/40 text-teal-700 dark:text-teal-300' 
-                        : 'bg-white/60 dark:bg-black/60 border-black/10 dark:border-white/10 text-slate-600 dark:text-slate-400'}`}>
-                      <div className={`w-2.5 h-2.5 flex-shrink-0 rounded-circle ${telemetry.socket?.present ? "bg-teal-600 dark:bg-teal-400 animate-pulse" : "bg-slate-400 dark:bg-slate-500"}`}></div>
-                      <span className="text-sm fw-bold tracking-widest text-uppercase">
-                        {telemetry.socket?.present ? "Socket Present" : "Socket Absent"}
+                    <div className="d-flex">
+                      <span className={`badge py-2 px-3 shadow d-flex align-items-center gap-2 ${telemetry.socket?.present ? "bg-indigo text-white" : "bg-dark text-white opacity-75"}`} style={{ fontSize: "0.75rem" }}>
+                        <div className={`w-2.5 h-2.5 flex-shrink-0 rounded-circle ${telemetry.socket?.present ? "bg-white animate-pulse" : "bg-secondary"}`}></div>
+                        <span className="fw-bold tracking-widest text-uppercase">
+                          {telemetry.socket?.present ? "Socket Present" : "Socket Absent"}
+                        </span>
                       </span>
                     </div>
 
-                    <div className={`card shadow-sm m-0 ${!telemetry.models?.model_1?.passed ? '' :
-                      telemetry.tube?.order_status === "OK" ? 'bg-teal text-white border-0' :
-                        telemetry.tube?.order_status === "ANOMALY" ? 'bg-danger text-white border-0' :
-                          ''
-                      }`}>
-                      <div className="card-body p-2 px-3 d-flex align-items-center gap-2">
-                        <span className={`text-sm fw-bold tracking-widest text-uppercase ${!telemetry.models?.model_1?.passed || (!telemetry.tube?.order_status && telemetry.tube?.order_status !== "OK" && telemetry.tube?.order_status !== "ANOMALY") ? 'text-muted' : ''}`}>
-                          {!telemetry.models?.model_1?.passed ? "Sequence Wait" : telemetry.tube?.order_status === "OK" ? "Sequence OK" : telemetry.tube?.order_status === "ANOMALY" ? "Sequence Error" : "Sequence Wait"}
+                    <div className="d-flex">
+                      {!telemetry.models?.model_1?.passed ? (
+                        <span className="badge bg-dark text-white opacity-75 py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
+                          <span className="fw-bold tracking-widest text-uppercase">Sequence Wait</span>
                         </span>
-                      </div>
+                      ) : telemetry.tube?.order_status === "OK" ? (
+                        <span className="badge bg-green text-white py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
+                          <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                          <span className="fw-bold tracking-widest text-uppercase">Sequence OK</span>
+                        </span>
+                      ) : telemetry.tube?.order_status === "ANOMALY" ? (
+                        <span className="badge bg-red text-white py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
+                          <AlertTriangle className="w-4 h-4 flex-shrink-0 animate-pulse" />
+                          <span className="fw-bold tracking-widest text-uppercase">Sequence Error</span>
+                        </span>
+                      ) : (
+                        <span className="badge bg-yellow text-dark py-2 px-3 shadow d-flex align-items-center gap-2" style={{ fontSize: "0.75rem" }}>
+                          <HelpCircle className="w-4 h-4 flex-shrink-0" />
+                          <span className="fw-bold tracking-widest text-uppercase">Sequence Unknown</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
