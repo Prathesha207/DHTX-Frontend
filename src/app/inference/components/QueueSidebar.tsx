@@ -23,7 +23,6 @@ import {
 
 const POLL_INTERVAL = 2000;
 const PAGE_SIZE = 50;
-const CARD_HEIGHT = 195;
 
 interface QueueSidebarProps {
   batchId: string;
@@ -189,7 +188,7 @@ export const QueueSidebar: React.FC<QueueSidebarProps> = ({ batchId, onCurrentVi
       `}</style>
       <div
         className="card w-100 d-flex flex-column flex-fill mb-3 mb-lg-0"
-        style={{ height: CARD_HEIGHT, overflow: "hidden" }}
+        style={{ minHeight: 0, overflow: "hidden" }}
       >
         {/* Header */}
         <div className="card-header d-flex align-items-center justify-content-between p-3 border-bottom">
