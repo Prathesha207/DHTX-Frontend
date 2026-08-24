@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { CheckCircle2, AlertTriangle, HelpCircle, Hand, Target, Minus } from "lucide-react";
 import Icon from "@/components/ui/Icon";
 
@@ -191,22 +191,30 @@ export const InferenceView: React.FC<InferenceViewProps> = ({
 
                   {/* Bottom-Left: Live Detection States */}
                   <div className="position-absolute bottom-0 start-0 p-3 d-flex flex-column gap-2 pointer-events-none overlay-scale overlay-bl" style={{ zIndex: 10 }}>
-                    <div className={`card shadow-sm m-0 ${telemetry.hand?.in_roi ? 'bg-teal text-white border-0' : ''}`}>
-                      <div className="card-body p-2 px-3 d-flex align-items-center gap-2">
-                        <Hand className={`w-4 h-4 flex-shrink-0 ${telemetry.hand?.in_roi ? "animate-bounce" : "text-muted opacity-50"}`} />
-                        <span className={`text-sm fw-bold tracking-widest text-uppercase ${!telemetry.hand?.in_roi ? 'text-muted' : ''}`}>
-                          {telemetry.hand?.in_roi ? "Hand In ROI" : "Hand Absent"}
-                        </span>
-                      </div>
-                    </div>
+                    <AnimatePresence>
+                      {telemetry.hand?.in_roi && (
+                        <motion.div
+                          initial={{ opacity: 0, x: -10 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -10 }}
+                          className="px-4 py-2 rounded-xl backdrop-blur-md border flex items-center gap-2 shadow-lg transition-colors bg-amber-500/20 dark:bg-amber-500/30 border-amber-500/40 text-amber-700 dark:text-amber-300"
+                        >
+                          <Hand className="w-4 h-4 flex-shrink-0 animate-bounce" />
+                          <span className="text-sm fw-bold tracking-widest text-uppercase">
+                            Hand In ROI
+                          </span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
 
-                    <div className={`card shadow-sm m-0 ${telemetry.socket?.present ? 'bg-teal text-white border-0' : ''}`}>
-                      <div className="card-body p-2 px-3 d-flex align-items-center gap-2">
-                        <div className={`w-2.5 h-2.5 flex-shrink-0 rounded-circle ${telemetry.socket?.present ? "bg-white animate-pulse" : "bg-secondary"}`}></div>
-                        <span className={`text-sm fw-bold tracking-widest text-uppercase ${!telemetry.socket?.present ? 'text-muted' : ''}`}>
-                          {telemetry.socket?.present ? "Socket Present" : "Socket Absent"}
-                        </span>
-                      </div>
+                    <div className={`px-4 py-2 rounded-xl backdrop-blur-md border flex items-center gap-2 shadow-lg transition-colors 
+                      ${telemetry.socket?.present 
+                        ? 'bg-teal-500/20 dark:bg-teal-500/30 border-teal-500/40 text-teal-700 dark:text-teal-300' 
+                        : 'bg-white/60 dark:bg-black/60 border-black/10 dark:border-white/10 text-slate-600 dark:text-slate-400'}`}>
+                      <div className={`w-2.5 h-2.5 flex-shrink-0 rounded-circle ${telemetry.socket?.present ? "bg-teal-600 dark:bg-teal-400 animate-pulse" : "bg-slate-400 dark:bg-slate-500"}`}></div>
+                      <span className="text-sm fw-bold tracking-widest text-uppercase">
+                        {telemetry.socket?.present ? "Socket Present" : "Socket Absent"}
+                      </span>
                     </div>
 
                     <div className={`card shadow-sm m-0 ${!telemetry.models?.model_1?.passed ? '' :
